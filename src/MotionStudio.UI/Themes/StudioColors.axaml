@@ -1,0 +1,81 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <!-- Studio Neutral Surfaces (dim grading suite hierarchy) -->
+  <Color x:Key="StudioBgDeepColor">#121215</Color>
+  <Color x:Key="StudioBgCanvasColor">#16161A</Color>
+  <Color x:Key="StudioBgPanelColor">#1C1C21</Color>
+  <Color x:Key="StudioBgHeaderColor">#232329</Color>
+  <Color x:Key="StudioBgControlColor">#282830</Color>
+  <Color x:Key="StudioBgControlHoverColor">#32323C</Color>
+  <Color x:Key="StudioBgControlPressedColor">#1F1F26</Color>
+  <Color x:Key="StudioBgInputColor">#141418</Color>
+
+  <!-- Borders & Hairlines -->
+  <Color x:Key="StudioBorderColor">#2E2E36</Color>
+  <Color x:Key="StudioBorderSubtleColor">#24242B</Color>
+  <Color x:Key="StudioSplitterColor">#101013</Color>
+
+  <!-- Typography -->
+  <Color x:Key="StudioTextPrimaryColor">#E6E6EC</Color>
+  <Color x:Key="StudioTextSecondaryColor">#9E9EA9</Color>
+  <Color x:Key="StudioTextMutedColor">#666672</Color>
+
+  <!-- Restrained Accents -->
+  <Color x:Key="StudioAccentColor">#3D8BFF</Color>
+  <Color x:Key="StudioAccentHoverColor">#5499FF</Color>
+  <Color x:Key="StudioAccentPressedColor">#2A72E0</Color>
+  <Color x:Key="StudioAccentSoftColor">#243D8BFF</Color>
+  <Color x:Key="StudioPlayheadColor">#E5484D</Color>
+  <Color x:Key="StudioKeyframeColor">#E5A93B</Color>
+  <Color x:Key="StudioSuccessColor">#3BB273</Color>
+
+  <!-- Brushes -->
+  <SolidColorBrush x:Key="StudioBgDeepBrush" Color="{StaticResource StudioBgDeepColor}" />
+  <SolidColorBrush x:Key="StudioBgCanvasBrush" Color="{StaticResource StudioBgCanvasColor}" />
+  <SolidColorBrush x:Key="StudioBgPanelBrush" Color="{StaticResource StudioBgPanelColor}" />
+  <SolidColorBrush x:Key="StudioBgHeaderBrush" Color="{StaticResource StudioBgHeaderColor}" />
+  <SolidColorBrush x:Key="StudioBgControlBrush" Color="{StaticResource StudioBgControlColor}" />
+  <SolidColorBrush x:Key="StudioBgControlHoverBrush" Color="{StaticResource StudioBgControlHoverColor}" />
+  <SolidColorBrush x:Key="StudioBgControlPressedBrush" Color="{StaticResource StudioBgControlPressedColor}" />
+  <SolidColorBrush x:Key="StudioBgInputBrush" Color="{StaticResource StudioBgInputColor}" />
+
+  <SolidColorBrush x:Key="StudioBorderBrush" Color="{StaticResource StudioBorderColor}" />
+  <SolidColorBrush x:Key="StudioBorderSubtleBrush" Color="{StaticResource StudioBorderSubtleColor}" />
+  <SolidColorBrush x:Key="StudioSplitterBrush" Color="{StaticResource StudioSplitterColor}" />
+
+  <SolidColorBrush x:Key="StudioTextPrimaryBrush" Color="{StaticResource StudioTextPrimaryColor}" />
+  <SolidColorBrush x:Key="StudioTextSecondaryBrush" Color="{StaticResource StudioTextSecondaryColor}" />
+  <SolidColorBrush x:Key="StudioTextMutedBrush" Color="{StaticResource StudioTextMutedColor}" />
+
+  <SolidColorBrush x:Key="StudioAccentBrush" Color="{StaticResource StudioAccentColor}" />
+  <SolidColorBrush x:Key="StudioAccentHoverBrush" Color="{StaticResource StudioAccentHoverColor}" />
+  <SolidColorBrush x:Key="StudioAccentPressedBrush" Color="{StaticResource StudioAccentPressedColor}" />
+  <SolidColorBrush x:Key="StudioAccentSoftBrush" Color="{StaticResource StudioAccentSoftColor}" />
+  <SolidColorBrush x:Key="StudioPlayheadBrush" Color="{StaticResource StudioPlayheadColor}" />
+  <SolidColorBrush x:Key="StudioKeyframeBrush" Color="{StaticResource StudioKeyframeColor}" />
+  <SolidColorBrush x:Key="StudioSuccessBrush" Color="{StaticResource StudioSuccessColor}" />
+
+  <!-- Checkerboard Transparency Pattern -->
+  <DrawingBrush x:Key="CheckerboardBrush"
+                TileMode="Tile"
+                DestinationRect="0,0,16,16"
+                SourceRect="0,0,16,16">
+    <DrawingBrush.Drawing>
+      <DrawingGroup>
+        <GeometryDrawing Brush="#1D1D22">
+          <GeometryDrawing.Geometry>
+            <RectangleGeometry Rect="0,0,16,16" />
+          </GeometryDrawing.Geometry>
+        </GeometryDrawing>
+        <GeometryDrawing Brush="#26262C">
+          <GeometryDrawing.Geometry>
+            <GeometryGroup>
+              <RectangleGeometry Rect="0,0,8,8" />
+              <RectangleGeometry Rect="8,8,8,8" />
+            </GeometryGroup>
+          </GeometryDrawing.Geometry>
+        </GeometryDrawing>
+      </DrawingGroup>
+    </DrawingBrush.Drawing>
+  </DrawingBrush>
+</ResourceDictionary>

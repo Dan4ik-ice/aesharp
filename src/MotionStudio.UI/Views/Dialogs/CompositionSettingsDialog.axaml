@@ -1,0 +1,61 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="MotionStudio.UI.Views.Dialogs.CompositionSettingsDialog"
+        Title="Composition Settings"
+        Width="380"
+        Height="320"
+        CanResize="False"
+        WindowStartupLocation="CenterOwner"
+        Background="{StaticResource StudioBgPanelBrush}">
+  <Grid RowDefinitions="Auto,*,Auto" Margin="16">
+    <TextBlock x:Name="DialogHeading"
+               Text="Composition Settings"
+               FontSize="14"
+               FontWeight="SemiBold"
+               Foreground="{StaticResource StudioTextPrimaryBrush}"
+               Margin="0,0,0,12" />
+
+    <StackPanel Grid.Row="1" Spacing="10">
+      <Grid ColumnDefinitions="110,*">
+        <TextBlock Text="Name" Classes="section-label" />
+        <TextBox x:Name="NameBox" Grid.Column="1" Classes="studio-input" />
+      </Grid>
+
+      <Grid ColumnDefinitions="110,*,8,*">
+        <TextBlock Text="Resolution" Classes="section-label" />
+        <NumericUpDown x:Name="WidthBox" Grid.Column="1" Classes="studio-num" Minimum="1" Maximum="16384" FormatString="0" />
+        <NumericUpDown x:Name="HeightBox" Grid.Column="3" Classes="studio-num" Minimum="1" Maximum="16384" FormatString="0" />
+      </Grid>
+
+      <Grid ColumnDefinitions="110,*">
+        <TextBlock Text="Frame Rate (fps)" Classes="section-label" />
+        <NumericUpDown x:Name="FrameRateBox" Grid.Column="1" Classes="studio-num" Minimum="1" Maximum="240" Increment="0.01" FormatString="0.##" />
+      </Grid>
+
+      <Grid ColumnDefinitions="110,*">
+        <TextBlock Text="Duration (sec)" Classes="section-label" />
+        <NumericUpDown x:Name="DurationBox" Grid.Column="1" Classes="studio-num" Minimum="0.1" Maximum="86400" Increment="1" FormatString="0.##" />
+      </Grid>
+
+      <TextBlock x:Name="ErrorText"
+                 FontSize="11"
+                 Foreground="{StaticResource StudioPlayheadBrush}"
+                 IsVisible="False"
+                 TextWrapping="Wrap" />
+    </StackPanel>
+
+    <StackPanel Grid.Row="2"
+                Orientation="Horizontal"
+                HorizontalAlignment="Right"
+                Spacing="8"
+                Margin="0,14,0,0">
+      <Button Classes="studio-btn" Content="Cancel" Width="80" Click="OnCancelClick" />
+      <Button Classes="studio-btn"
+              Content="OK"
+              Width="80"
+              Background="{StaticResource StudioAccentBrush}"
+              BorderBrush="{StaticResource StudioAccentBrush}"
+              Click="OnConfirmClick" />
+    </StackPanel>
+  </Grid>
+</Window>

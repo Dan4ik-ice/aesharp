@@ -1,0 +1,195 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MotionStudio.UI.ViewModels"
+             xmlns:models="using:MotionStudio.UI.Models"
+             xmlns:domain="using:MotionStudio.Domain"
+             xmlns:conv="using:MotionStudio.UI.Converters"
+             x:Class="MotionStudio.UI.Views.Panels.ProjectPanelView"
+             x:DataType="vm:ProjectPanelViewModel"
+             x:Name="ProjectRoot"
+             DragDrop.AllowDrop="True">
+  <Border Classes="studio-panel">
+    <Grid RowDefinitions="Auto,Auto,*,Auto">
+      <!-- Header -->
+      <Border Grid.Row="0" Classes="studio-panel-header">
+        <Grid ColumnDefinitions="*,Auto,Auto">
+          <TextBlock Text="Project" Classes="panel-title" />
+          <TextBlock Grid.Column="1"
+                     Text="{Binding ProjectFileLabel}"
+                     FontSize="10.5"
+                     Foreground="{StaticResource StudioTextMutedBrush}"
+                     VerticalAlignment="Center"
+                     Margin="0,0,6,0"
+                     TextTrimming="CharacterEllipsis" />
+          <Button Grid.Column="2"
+                  Classes="icon-btn"
+                  ToolTip.Tip="Import Media or Create Object">
+            <Button.Flyout>
+              <MenuFlyout>
+                <MenuItem Header="Import Media..." Command="{Binding ImportMediaCommand}" />
+                <Separator />
+                <MenuItem Header="New Composition..." Command="{Binding CreateCompositionCommand}" />
+                <Separator />
+                <MenuItem Header="New Solid Object" Command="{Binding AddProjectAssetCommand}" CommandParameter="{x:Static domain:ProjectItemKind.Solid}" />
+                <MenuItem Header="New Text Object" Command="{Binding AddProjectAssetCommand}" CommandParameter="{x:Static domain:ProjectItemKind.Text}" />
+                <MenuItem Header="New Shape Object" Command="{Binding AddProjectAssetCommand}" CommandParameter="{x:Static domain:ProjectItemKind.Shape}" />
+              </MenuFlyout>
+            </Button.Flyout>
+            <Path Data="{StaticResource IconPlus}"
+                  Width="11" Height="11" Stretch="Uniform"
+                  Stroke="{StaticResource StudioTextSecondaryBrush}"
+                  StrokeThickness="1.5"
+                  StrokeLineCap="Round" />
+          </Button>
+        </Grid>
+      </Border>
+
+      <!-- Filter Bar -->
+      <Border Grid.Row="1"
+              Padding="8,6"
+              BorderBrush="{StaticResource StudioBorderSubtleBrush}"
+              BorderThickness="0,0,0,1">
+        <Grid ColumnDefinitions="*,Auto" >
+          <TextBox Classes="studio-input"
+                   Watermark="Filter project items..."
+                   Text="{Binding SearchQuery, Mode=TwoWay}" />
+          <Button Grid.Column="1"
+                  Classes="studio-btn"
+                  Content="Import"
+                  Margin="6,0,0,0"
+                  Padding="8,3"
+                  FontSize="10.5"
+                  Command="{Binding ImportMediaCommand}"
+                  ToolTip.Tip="Import Images, Video, or Audio (Ctrl+I)" />
+        </Grid>
+      </Border>
+
+      <!-- Column Header + Hierarchical Tree -->
+      <Grid Grid.Row="2" RowDefinitions="Auto,*">
+        <Border Grid.Row="0"
+                Background="{StaticResource StudioBgHeaderBrush}"
+                BorderBrush="{StaticResource StudioBorderSubtleBrush}"
+                BorderThickness="0,0,0,1"
+                Padding="10,4">
+          <Grid ColumnDefinitions="*,72">
+            <TextBlock Text="Name" FontSize="10.5" Foreground="{StaticResource StudioTextMutedBrush}" />
+            <TextBlock Grid.Column="1" Text="Type" FontSize="10.5" Foreground="{StaticResource StudioTextMutedBrush}" />
+          </Grid>
+        </Border>
+
+        <TreeView Grid.Row="1"
+                  x:Name="ItemsTreeView"
+                  ItemsSource="{Binding Items}"
+                  SelectedItem="{Binding SelectedItem, Mode=TwoWay}"
+                  Padding="2,4">
+          <TreeView.Styles>
+            <Style Selector="TreeViewItem" x:DataType="models:ProjectItemNode">
+              <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
+            </Style>
+          </TreeView.Styles>
+          <TreeView.ItemTemplate>
+            <TreeDataTemplate x:DataType="models:ProjectItemNode"
+                              ItemsSource="{Binding Children}">
+              <Border Background="Transparent"
+                      Cursor="Hand">
+                <Border.ContextMenu>
+                  <ContextMenu>
+                    <MenuItem Header="Rename"
+                              IsEnabled="{Binding CanRenameOrRemove}"
+                              Command="{Binding #ProjectRoot.((vm:ProjectPanelViewModel)DataContext).BeginRenameItemCommand}"
+                              CommandParameter="{Binding}" />
+                    <MenuItem Header="Remove from Project"
+                              IsEnabled="{Binding CanRenameOrRemove}"
+                              Command="{Binding #ProjectRoot.((vm:ProjectPanelViewModel)DataContext).RemoveProjectItemCommand}"
+                              CommandParameter="{Binding}" />
+                    <Separator />
+                    <MenuItem Header="Reveal in Explorer"
+                              IsEnabled="{Binding CanRevealInExplorer}"
+                              Command="{Binding #ProjectRoot.((vm:ProjectPanelViewModel)DataContext).RevealInExplorerCommand}"
+                              CommandParameter="{Binding}" />
+                  </ContextMenu>
+                </Border.ContextMenu>
+
+                <Grid ColumnDefinitions="Auto,*,68" Margin="0,2">
+                  <!-- Thumbnail Preview or Vector Icon -->
+                  <Border Grid.Column="0"
+                          Width="28" Height="18"
+                          CornerRadius="2"
+                          Background="#141418"
+                          IsVisible="{Binding HasThumbnail}"
+                          VerticalAlignment="Center">
+                    <Image Source="{Binding ThumbnailBitmap}" Stretch="UniformToFill" />
+                  </Border>
+                  <Path Grid.Column="0"
+                        Data="{Binding IconKey, Converter={x:Static conv:ResourceGeometryConverter.Instance}}"
+                        Width="13"
+                        Height="13"
+                        Stretch="Uniform"
+                        IsVisible="{Binding !HasThumbnail}"
+                        Stroke="{StaticResource StudioTextSecondaryBrush}"
+                        StrokeThickness="1.35"
+                        StrokeLineCap="Round"
+                        StrokeJoin="Round"
+                        VerticalAlignment="Center"
+                        Margin="2,0,4,0" />
+
+                  <StackPanel Grid.Column="1" Margin="6,0,6,0" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Name}"
+                               FontSize="11.5"
+                               Foreground="{StaticResource StudioTextPrimaryBrush}"
+                               TextTrimming="CharacterEllipsis"
+                               IsVisible="{Binding !IsRenaming}" />
+                    <TextBox Classes="studio-input"
+                             Height="20" MinHeight="20"
+                             Padding="4,1" FontSize="11"
+                             Text="{Binding EditableName, Mode=TwoWay}"
+                             IsVisible="{Binding IsRenaming}"
+                             PropertyChanged="OnRenameBoxPropertyChanged"
+                             KeyDown="OnRenameBoxKeyDown"
+                             LostFocus="OnRenameBoxLostFocus" />
+                    <StackPanel Orientation="Horizontal" Spacing="4">
+                      <Border IsVisible="{Binding IsMissing}"
+                              Background="#3B181A"
+                              CornerRadius="2"
+                              Padding="4,0">
+                        <TextBlock Text="MISSING" FontSize="9" FontWeight="Bold" Foreground="#F87171" />
+                      </Border>
+                      <TextBlock Text="{Binding Details}"
+                                 FontSize="10"
+                                 Foreground="{StaticResource StudioTextMutedBrush}"
+                                 TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                  </StackPanel>
+
+                  <TextBlock Grid.Column="2"
+                             Text="{Binding ItemType}"
+                             FontSize="10.5"
+                             Foreground="{StaticResource StudioTextSecondaryBrush}"
+                             VerticalAlignment="Center" />
+                </Grid>
+              </Border>
+            </TreeDataTemplate>
+          </TreeView.ItemTemplate>
+        </TreeView>
+      </Grid>
+
+      <!-- Footer & Import Progress -->
+      <Border Grid.Row="3"
+              Background="{StaticResource StudioBgHeaderBrush}"
+              BorderBrush="{StaticResource StudioBorderSubtleBrush}"
+              BorderThickness="0,1,0,0"
+              Padding="10,4">
+        <StackPanel Spacing="4">
+          <StackPanel IsVisible="{Binding IsImporting}" Spacing="2">
+            <TextBlock Text="{Binding ImportStatusText}" FontSize="10" Foreground="{StaticResource StudioAccentHoverBrush}" />
+            <ProgressBar Minimum="0" Maximum="100" Value="{Binding ImportProgressPercent}" Height="4" />
+          </StackPanel>
+          <TextBlock IsVisible="{Binding !IsImporting}"
+                     Text="{Binding TotalItemCount, StringFormat='{}{0} items (drop files here to import)'}"
+                     FontSize="10.5"
+                     Foreground="{StaticResource StudioTextMutedBrush}" />
+        </StackPanel>
+      </Border>
+    </Grid>
+  </Border>
+</UserControl>

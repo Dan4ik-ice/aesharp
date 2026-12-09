@@ -1,0 +1,126 @@
+namespace MotionStudio.Domain.Effects;
+
+/// <summary>
+/// Built-in GPU effect definitions for Motion Studio Phase 8.
+/// </summary>
+public static class BuiltInEffectDefinitions
+{
+    public static IReadOnlyList<EffectDefinition> All { get; } =
+    [
+        // 1. Gaussian Blur
+        new EffectDefinition(
+            TypeId: BuiltInEffectTypes.GaussianBlur,
+            DisplayName: "Gaussian Blur",
+            Category: "Blur & Sharpen",
+            Description: "Separable two-pass horizontal and vertical smooth blur",
+            BackendTag: "GPU",
+            Parameters:
+            [
+                new("radius", "Blur Radius", EffectParameterKind.Float, DefaultValue: 16.0, MinValue: 0.0, MaxValue: 150.0, Step: 0.5, Unit: "px"),
+                new("horizontal", "Horizontal", EffectParameterKind.Float, DefaultValue: 100.0, MinValue: 0.0, MaxValue: 100.0, Step: 1.0, Unit: "%"),
+                new("vertical", "Vertical", EffectParameterKind.Float, DefaultValue: 100.0, MinValue: 0.0, MaxValue: 100.0, Step: 1.0, Unit: "%"),
+                new("quality", "Quality", EffectParameterKind.Enum, DefaultValue: 1.0, MinValue: 0.0, MaxValue: 2.0, Step: 1.0, UseSlider: false, IsAnimatable: false, EnumOptions: ["Low", "Medium", "High"])
+            ]),
+
+        // 2. Sharpen
+        new EffectDefinition(
+            TypeId: BuiltInEffectTypes.Sharpen,
+            DisplayName: "Sharpen",
+            Category: "Blur & Sharpen",
+            Description: "Unsharp-mask local edge contrast enhancement",
+            BackendTag: "GPU",
+            Parameters:
+            [
+                new("amount", "Amount", EffectParameterKind.Float, DefaultValue: 80.0, MinValue: 0.0, MaxValue: 300.0, Step: 1.0, Unit: "%"),
+                new("radius", "Radius", EffectParameterKind.Float, DefaultValue: 1.5, MinValue: 0.5, MaxValue: 10.0, Step: 0.1, Unit: "px")
+            ]),
+
+        // 3. Color Correction
+        new EffectDefinition(
+            TypeId: BuiltInEffectTypes.ColorCorrection,
+            DisplayName: "Color Correction",
+            Category: "Color Correction",
+            Description: "Brightness, contrast, saturation, hue, gamma, temperature & tint",
+            BackendTag: "GPU",
+            Parameters:
+            [
+                new("brightness", "Brightness", EffectParameterKind.Float, DefaultValue: 0.0, MinValue: -100.0, MaxValue: 100.0, Step: 1.0),
+                new("contrast", "Contrast", EffectParameterKind.Float, DefaultValue: 0.0, MinValue: -100.0, MaxValue: 100.0, Step: 1.0),
+                new("saturation", "Saturation", EffectParameterKind.Float, DefaultValue: 0.0, MinValue: -100.0, MaxValue: 100.0, Step: 1.0),
+                new("hue", "Hue", EffectParameterKind.Float, DefaultValue: 0.0, MinValue: -180.0, MaxValue: 180.0, Step: 1.0, Unit: "°"),
+                new("gamma", "Gamma", EffectParameterKind.Float, DefaultValue: 1.0, MinValue: 0.1, MaxValue: 4.0, Step: 0.05),
+                new("temperature", "Temperature", EffectParameterKind.Float, DefaultValue: 0.0, MinValue: -100.0, MaxValue: 100.0, Step: 1.0),
+                new("tint", "Tint", EffectParameterKind.Float, DefaultValue: 0.0, MinValue: -100.0, MaxValue: 100.0, Step: 1.0)
+            ]),
+
+        // 4. Grayscale
+        new EffectDefinition(
+            TypeId: BuiltInEffectTypes.Grayscale,
+            DisplayName: "Grayscale",
+            Category: "Color Correction",
+            Description: "Rec.709 luminance desaturation",
+            BackendTag: "GPU",
+            Parameters:
+            [
+                new("amount", "Intensity", EffectParameterKind.Float, DefaultValue: 100.0, MinValue: 0.0, MaxValue: 100.0, Step: 1.0, Unit: "%")
+            ]),
+
+        // 5. Invert
+        new EffectDefinition(
+            TypeId: BuiltInEffectTypes.Invert,
+            DisplayName: "Invert",
+            Category: "Color Correction",
+            Description: "RGB channel inversion preserving alpha",
+            BackendTag: "GPU",
+            Parameters:
+            [
+                new("amount", "Blend", EffectParameterKind.Float, DefaultValue: 100.0, MinValue: 0.0, MaxValue: 100.0, Step: 1.0, Unit: "%")
+            ]),
+
+        // 6. Glow
+        new EffectDefinition(
+            TypeId: BuiltInEffectTypes.Glow,
+            DisplayName: "Glow",
+            Category: "Stylize",
+            Description: "Thresholded multi-pass optical bloom with tint & blend mode",
+            BackendTag: "GPU",
+            Parameters:
+            [
+                new("intensity", "Intensity", EffectParameterKind.Float, DefaultValue: 120.0, MinValue: 0.0, MaxValue: 400.0, Step: 1.0, Unit: "%"),
+                new("threshold", "Threshold", EffectParameterKind.Float, DefaultValue: 45.0, MinValue: 0.0, MaxValue: 100.0, Step: 1.0, Unit: "%"),
+                new("radius", "Radius", EffectParameterKind.Float, DefaultValue: 28.0, MinValue: 0.0, MaxValue: 150.0, Step: 0.5, Unit: "px"),
+                new("color", "Color", EffectParameterKind.Color, DefaultValue: 0.0, UseSlider: false, IsAnimatable: false, DefaultColorHex: "#66B2FF"),
+                new("blend_mode", "Blend Mode", EffectParameterKind.Enum, DefaultValue: 0.0, MinValue: 0.0, MaxValue: 2.0, Step: 1.0, UseSlider: false, IsAnimatable: false, EnumOptions: ["Add", "Screen", "Normal"])
+            ]),
+
+        // 7. Vignette
+        new EffectDefinition(
+            TypeId: BuiltInEffectTypes.Vignette,
+            DisplayName: "Vignette",
+            Category: "Stylize",
+            Description: "Smooth radial edge darkening",
+            BackendTag: "GPU",
+            Parameters:
+            [
+                new("amount", "Amount", EffectParameterKind.Float, DefaultValue: 55.0, MinValue: 0.0, MaxValue: 100.0, Step: 1.0, Unit: "%"),
+                new("midpoint", "Midpoint", EffectParameterKind.Float, DefaultValue: 50.0, MinValue: 0.0, MaxValue: 100.0, Step: 1.0, Unit: "%"),
+                new("feather", "Feather", EffectParameterKind.Float, DefaultValue: 45.0, MinValue: 1.0, MaxValue: 100.0, Step: 1.0, Unit: "%")
+            ]),
+
+        // 8. Drop Shadow
+        new EffectDefinition(
+            TypeId: BuiltInEffectTypes.DropShadow,
+            DisplayName: "Drop Shadow",
+            Category: "Perspective & Shadow",
+            Description: "Directional alpha shadow with adjustable distance, angle & softness",
+            BackendTag: "GPU",
+            Parameters:
+            [
+                new("opacity", "Opacity", EffectParameterKind.Float, DefaultValue: 75.0, MinValue: 0.0, MaxValue: 100.0, Step: 1.0, Unit: "%"),
+                new("angle", "Angle", EffectParameterKind.Float, DefaultValue: 135.0, MinValue: -360.0, MaxValue: 360.0, Step: 1.0, Unit: "°"),
+                new("distance", "Distance", EffectParameterKind.Float, DefaultValue: 18.0, MinValue: 0.0, MaxValue: 300.0, Step: 0.5, Unit: "px"),
+                new("softness", "Softness", EffectParameterKind.Float, DefaultValue: 16.0, MinValue: 0.0, MaxValue: 120.0, Step: 0.5, Unit: "px"),
+                new("color", "Shadow Color", EffectParameterKind.Color, DefaultValue: 0.0, UseSlider: false, IsAnimatable: false, DefaultColorHex: "#000000")
+            ])
+    ];
+}

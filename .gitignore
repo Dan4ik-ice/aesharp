@@ -1,0 +1,26 @@
+# Build output
+bin/
+obj/
+[Dd]ebug/
+[Rr]elease/
+
+# IDE / editor
+.vs/
+.vscode/
+*.user
+*.suo
+
+# Test results
+TestResults/
+
+# OS
+Thumbs.db
+.DS_Store
+
+# Local media / logs
+*.log
+
+# AI tooling
+.agent/
+.agents/
+.impeccable/

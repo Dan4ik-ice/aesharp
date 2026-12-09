@@ -1,0 +1,144 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MotionStudio.UI.ViewModels"
+             xmlns:models="using:MotionStudio.UI.Models"
+             x:Class="MotionStudio.UI.Views.Panels.EffectsPanelView"
+             x:DataType="vm:EffectsPanelViewModel"
+             x:Name="EffectsRoot">
+  <UserControl.Styles>
+    <Style Selector="Button.effect-row-btn">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="3" />
+      <Setter Property="Padding" Value="8,5" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Button.effect-row-btn:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource StudioBgControlHoverBrush}" />
+    </Style>
+    <Style Selector="Button.effect-row-btn.selected">
+      <Setter Property="Background" Value="{StaticResource StudioAccentSoftBrush}" />
+      <Setter Property="BorderBrush" Value="{StaticResource StudioAccentBrush}" />
+    </Style>
+    <Style Selector="Button.effect-row-btn.selected /template/ ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource StudioAccentSoftBrush}" />
+      <Setter Property="BorderBrush" Value="{StaticResource StudioAccentBrush}" />
+    </Style>
+  </UserControl.Styles>
+
+  <Border Classes="studio-panel">
+    <Grid RowDefinitions="Auto,Auto,*,Auto">
+      <!-- Header -->
+      <Border Grid.Row="0" Classes="studio-panel-header">
+        <Grid ColumnDefinitions="*,Auto">
+          <TextBlock Text="Effects &amp; Presets" Classes="panel-title" />
+          <Button Grid.Column="1"
+                  Classes="studio-btn"
+                  Content="Apply"
+                  Padding="8,2"
+                  FontSize="10.5"
+                  Command="{Binding ApplyEffectCommand}" />
+        </Grid>
+      </Border>
+
+      <!-- Search Box -->
+      <Border Grid.Row="1"
+              Padding="8,6"
+              BorderBrush="{StaticResource StudioBorderSubtleBrush}"
+              BorderThickness="0,0,0,1">
+        <TextBox Classes="studio-input"
+                 Watermark="Search effects..."
+                 Text="{Binding SearchQuery, Mode=TwoWay}" />
+      </Border>
+
+      <!-- Categorized Effects List -->
+      <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
+        <ItemsControl ItemsSource="{Binding Categories}" Margin="4">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="models:EffectCategoryGroup">
+              <Expander IsExpanded="{Binding IsExpanded, Mode=TwoWay}"
+                        HorizontalAlignment="Stretch"
+                        Margin="0,2">
+                <Expander.Header>
+                  <TextBlock Text="{Binding Name}"
+                             FontSize="11.5"
+                             FontWeight="SemiBold"
+                             Foreground="{StaticResource StudioTextPrimaryBrush}" />
+                </Expander.Header>
+                <ItemsControl ItemsSource="{Binding Effects}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="models:EffectCatalogItem">
+                      <Button Classes="effect-row-btn"
+                              Classes.selected="{Binding IsSelected}"
+                              DoubleTapped="OnEffectRowDoubleTapped"
+                              PointerPressed="OnEffectRowPointerPressed"
+                              PointerMoved="OnEffectRowPointerMoved"
+                              PointerReleased="OnEffectRowPointerReleased"
+                              Command="{Binding #EffectsRoot.((vm:EffectsPanelViewModel)DataContext).SelectEffectCommand}"
+                              CommandParameter="{Binding}">
+                        <Grid ColumnDefinitions="18,*,Auto">
+                          <Path Data="{StaticResource IconFx}"
+                                Width="11" Height="11" Stretch="Uniform"
+                                Stroke="{StaticResource StudioAccentHoverBrush}"
+                                StrokeThickness="1.35"
+                                StrokeLineCap="Round"
+                                VerticalAlignment="Center" />
+                          <StackPanel Grid.Column="1" Margin="6,0">
+                            <TextBlock Text="{Binding Name}"
+                                       FontSize="11.5"
+                                       Foreground="{StaticResource StudioTextPrimaryBrush}" />
+                            <TextBlock Text="{Binding Description}"
+                                       FontSize="10"
+                                       Foreground="{StaticResource StudioTextMutedBrush}" />
+                          </StackPanel>
+                          <Border Grid.Column="2"
+                                  Background="{StaticResource StudioBgControlBrush}"
+                                  BorderBrush="{StaticResource StudioBorderBrush}"
+                                  BorderThickness="1"
+                                  CornerRadius="2"
+                                  Padding="5,1"
+                                  VerticalAlignment="Center">
+                            <TextBlock Text="{Binding BackendTag}"
+                                       FontSize="9.5"
+                                       FontWeight="SemiBold"
+                                       Foreground="{StaticResource StudioTextSecondaryBrush}" />
+                          </Border>
+                        </Grid>
+                      </Button>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </Expander>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
+
+      <!-- Visible Feedback Footer -->
+      <Border Grid.Row="3"
+              Background="{StaticResource StudioBgHeaderBrush}"
+              BorderBrush="{StaticResource StudioBorderSubtleBrush}"
+              BorderThickness="0,1,0,0"
+              Padding="10,5">
+        <Grid ColumnDefinitions="Auto,*">
+          <Border Width="6"
+                  Height="6"
+                  CornerRadius="3"
+                  Margin="0,0,7,0"
+                  VerticalAlignment="Center"
+                  Background="{StaticResource StudioSuccessBrush}"
+                  IsVisible="{Binding HasAppliedFeedback}" />
+          <TextBlock Grid.Column="1"
+                     Text="{Binding FeedbackMessage}"
+                     FontSize="10.5"
+                     Foreground="{StaticResource StudioTextSecondaryBrush}"
+                     TextTrimming="CharacterEllipsis"
+                     VerticalAlignment="Center" />
+        </Grid>
+      </Border>
+    </Grid>
+  </Border>
+</UserControl>

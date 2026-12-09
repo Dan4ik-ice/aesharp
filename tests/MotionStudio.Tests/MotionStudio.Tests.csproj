@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>MotionStudio.Tests</RootNamespace>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\MotionStudio.Application\MotionStudio.Application.csproj" />
+    <ProjectReference Include="..\..\src\MotionStudio.Core\MotionStudio.Core.csproj" />
+    <ProjectReference Include="..\..\src\MotionStudio.Domain\MotionStudio.Domain.csproj" />
+    <ProjectReference Include="..\..\src\MotionStudio.Media\MotionStudio.Media.csproj" />
+    <ProjectReference Include="..\..\src\MotionStudio.Rendering\MotionStudio.Rendering.csproj" />
+    <ProjectReference Include="..\..\src\MotionStudio.UI\MotionStudio.UI.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+  </ItemGroup>
+</Project>

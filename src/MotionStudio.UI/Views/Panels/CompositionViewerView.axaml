@@ -1,0 +1,110 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MotionStudio.UI.ViewModels"
+             xmlns:controls="using:MotionStudio.UI.Views.Controls"
+             x:Class="MotionStudio.UI.Views.Panels.CompositionViewerView"
+             x:DataType="vm:CompositionViewerViewModel">
+  <Border Classes="studio-panel">
+    <Grid RowDefinitions="Auto,*,Auto">
+      <!-- Viewer Header -->
+      <Border Grid.Row="0" Classes="studio-panel-header">
+        <Grid ColumnDefinitions="*,Auto">
+          <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+            <TextBlock Text="Composition:" Classes="section-label" />
+            <TextBlock Text="{Binding CompositionTitle}" Classes="panel-title" />
+            <TextBlock Text="{Binding CompositionResolutionBadge}"
+                       FontSize="10.5"
+                       Foreground="{StaticResource StudioTextMutedBrush}"
+                       VerticalAlignment="Center" />
+          </StackPanel>
+          <TextBlock Grid.Column="1"
+                     Text="{Binding Timecode}"
+                     Classes="tabular-readout"
+                     Foreground="{StaticResource StudioAccentHoverBrush}" />
+        </Grid>
+      </Border>
+
+      <!-- Isolated Viewport Host -->
+      <controls:CompositionViewportHost Grid.Row="1"
+                                        x:Name="ViewportHost"
+                                        SurfaceWidth="{Binding CanvasDisplayWidth}"
+                                        SurfaceHeight="{Binding CanvasDisplayHeight}"
+                                        ShowCheckerboard="{Binding ShowCheckerboard}"
+                                        ShowSafeMargins="{Binding ShowSafeMargins}"
+                                        GpuFrameBitmap="{Binding GpuFrameBitmap}"
+                                        IsGpuRenderingActive="{Binding IsGpuRenderingActive}"
+                                        ShowEmptyGuide="{Binding ShowEmptyViewportGuide}"
+                                        ViewportLayers="{Binding ViewportLayers}" />
+
+      <!-- Bottom Viewport Controls -->
+      <Border Grid.Row="2"
+              Background="{StaticResource StudioBgHeaderBrush}"
+              BorderBrush="{StaticResource StudioBorderSubtleBrush}"
+              BorderThickness="0,1,0,0"
+              Padding="8,4">
+        <Grid ColumnDefinitions="Auto,*,Auto">
+          <!-- Zoom & Navigation -->
+          <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+            <Button Classes="icon-btn"
+                    ToolTip.Tip="Zoom Out"
+                    Command="{Binding ZoomOutCommand}">
+              <TextBlock Text="-" FontWeight="Bold" FontSize="13" />
+            </Button>
+            <ComboBox Classes="studio-combo"
+                      Width="78"
+                      ItemsSource="{Binding ZoomPresets}"
+                      SelectedItem="{Binding SelectedZoom}" />
+            <Button Classes="icon-btn"
+                    ToolTip.Tip="Zoom In"
+                    Command="{Binding ZoomInCommand}">
+              <TextBlock Text="+" FontWeight="Bold" FontSize="13" />
+            </Button>
+            <Button Classes="studio-btn"
+                    Content="Reset View"
+                    Padding="7,2"
+                    FontSize="11"
+                    Command="{Binding ResetViewportCommand}" />
+          </StackPanel>
+
+          <!-- Center Toggles -->
+          <StackPanel Grid.Column="1"
+                      Orientation="Horizontal"
+                      Spacing="6"
+                      HorizontalAlignment="Center"
+                      VerticalAlignment="Center">
+            <ToggleButton Classes="tool-btn"
+                          IsChecked="{Binding ShowCheckerboard}"
+                          ToolTip.Tip="Toggle Transparency Grid">
+              <Path Data="{StaticResource IconCheckerboard}"
+                    Width="13" Height="13" Stretch="Uniform"
+                    Stroke="{StaticResource StudioTextPrimaryBrush}"
+                    StrokeThickness="1.35" />
+            </ToggleButton>
+            <ToggleButton Classes="tool-btn"
+                          IsChecked="{Binding ShowSafeMargins}"
+                          ToolTip.Tip="Toggle Title / Action Safe Margins">
+              <Path Data="{StaticResource IconSafeMargins}"
+                    Width="13" Height="13" Stretch="Uniform"
+                    Stroke="{StaticResource StudioTextPrimaryBrush}"
+                    StrokeThickness="1.35" />
+            </ToggleButton>
+          </StackPanel>
+
+          <!-- Channel & Resolution -->
+          <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+            <ComboBox Classes="studio-combo"
+                      Width="74"
+                      ItemsSource="{Binding ChannelPresets}"
+                      SelectedItem="{Binding SelectedChannel}"
+                      ToolTip.Tip="Color Channel View" />
+            <ComboBox Classes="studio-combo"
+                      Width="82"
+                      ItemsSource="{Binding ResolutionPresets}"
+                      SelectedItem="{Binding SelectedResolution}"
+                      ToolTip.Tip="Preview Resolution" />
+          </StackPanel>
+        </Grid>
+      </Border>
+    </Grid>
+  </Border>
+</UserControl>

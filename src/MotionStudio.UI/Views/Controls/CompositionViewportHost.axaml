@@ -1,0 +1,164 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:models="using:MotionStudio.UI.Models"
+             xmlns:conv="using:MotionStudio.UI.Converters"
+             x:Class="MotionStudio.UI.Views.Controls.CompositionViewportHost"
+             x:Name="ViewportHostRoot"
+             DragDrop.AllowDrop="True"
+             ClipToBounds="True">
+  <!-- Dedicated viewport host boundary.
+       Kept isolated from Avalonia UI layout/chrome so a native Direct3D 12
+       swap-chain host (NativeControlHost) can replace the surface later. -->
+  <Grid Background="{StaticResource StudioBgDeepBrush}">
+    <ScrollViewer HorizontalScrollBarVisibility="Auto"
+                  VerticalScrollBarVisibility="Auto">
+      <Grid HorizontalAlignment="Center"
+            VerticalAlignment="Center"
+            Margin="24">
+        <Border x:Name="SurfaceFrameBorder"
+                Width="{Binding #ViewportHostRoot.SurfaceWidth}"
+                Height="{Binding #ViewportHostRoot.SurfaceHeight}"
+                BorderBrush="{StaticResource StudioBorderBrush}"
+                BorderThickness="1"
+                BoxShadow="0 8 28 0 #90000000"
+                Background="{StaticResource StudioBgInputBrush}"
+                ClipToBounds="True"
+                SizeChanged="OnSurfaceSizeChanged"
+                PointerMoved="OnSurfacePointerMoved"
+                PointerReleased="OnSurfacePointerReleased"
+                PointerCaptureLost="OnSurfacePointerCaptureLost">
+          <Grid>
+            <!-- Direct3D 11 GPU-Rendered Composition Output -->
+            <Image Source="{Binding #ViewportHostRoot.GpuFrameBitmap}"
+                   Stretch="Fill"
+                   IsVisible="{Binding #ViewportHostRoot.IsGpuRenderingActive}"
+                   IsHitTestVisible="False" />
+
+            <!-- CPU Fallback Checkerboard (shown only when GPU renderer is unavailable) -->
+            <Border Background="{StaticResource CheckerboardBrush}"
+                    IsVisible="{Binding #ViewportHostRoot.ShowCpuCheckerboard}" />
+
+            <!-- Subtle composition placeholder guide (shown only when composition has no visible layers) -->
+            <StackPanel HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        Spacing="4"
+                        IsVisible="{Binding #ViewportHostRoot.ShowEmptyGuide}"
+                        IsHitTestVisible="False">
+              <TextBlock Text="COMPOSITION VIEWPORT"
+                         FontSize="11"
+                         FontWeight="SemiBold"
+                         LetterSpacing="1.5"
+                         Foreground="{StaticResource StudioTextSecondaryBrush}"
+                         HorizontalAlignment="Center" />
+              <TextBlock Text="Drop Media / Solid / Text / Shape Here"
+                         FontSize="10.5"
+                         Foreground="{StaticResource StudioTextMutedBrush}"
+                         HorizontalAlignment="Center" />
+            </StackPanel>
+
+            <!-- Interactive Layer Hit-Test & Selection Overlay (plus CPU fallback rendering when GPU is unavailable) -->
+            <ItemsControl ItemsSource="{Binding #ViewportHostRoot.ViewportLayers}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <Canvas />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.Styles>
+                <Style Selector="ContentPresenter" x:DataType="models:ViewportLayerItem">
+                  <Setter Property="Canvas.Left" Value="{Binding CanvasLeftPx}" />
+                  <Setter Property="Canvas.Top" Value="{Binding CanvasTopPx}" />
+                </Style>
+              </ItemsControl.Styles>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="models:ViewportLayerItem">
+                  <Grid Width="{Binding DisplayWidthPx}"
+                        Height="{Binding DisplayHeightPx}"
+                        Background="Transparent"
+                        Cursor="Hand"
+                        PointerPressed="OnLayerPointerPressed">
+                    <Grid.RenderTransform>
+                      <RotateTransform Angle="{Binding Rotation}" />
+                    </Grid.RenderTransform>
+
+                    <!-- CPU Fallback Layer Visuals (hidden when Direct3D 11 GPU renderer is active) -->
+                    <Grid IsVisible="{Binding ShowCpuPreview}"
+                          Opacity="{Binding OpacityNormalized}">
+                      <!-- Decoded Image / Video Frame Preview -->
+                      <Image IsVisible="{Binding HasPreviewBitmap}"
+                             Source="{Binding PreviewBitmap}"
+                             Stretch="Uniform" />
+
+                      <!-- Solid / Shape / Un-decoded Media Fallback Preview -->
+                      <Border IsVisible="{Binding ShowFallbackCard}"
+                              CornerRadius="{Binding CardCornerRadius}"
+                              Background="{Binding LabelColorHex, Converter={x:Static conv:HexToBrushConverter.Instance}}"
+                              BorderBrush="#66FFFFFF"
+                              BorderThickness="1">
+                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="2" Margin="6,2">
+                          <TextBlock Text="{Binding Name}"
+                                     FontSize="11"
+                                     FontWeight="SemiBold"
+                                     Foreground="#FFFFFF"
+                                     HorizontalAlignment="Center"
+                                     TextTrimming="CharacterEllipsis" />
+                          <TextBlock IsVisible="{Binding IsMissingMedia}"
+                                     Text="MISSING MEDIA"
+                                     FontSize="9"
+                                     FontWeight="Bold"
+                                     Foreground="#FCA5A5"
+                                     HorizontalAlignment="Center" />
+                        </StackPanel>
+                      </Border>
+
+                      <!-- Text Layer Preview -->
+                      <Border IsVisible="{Binding IsTextLayer}"
+                              Background="#22000000"
+                              BorderBrush="#44FFFFFF"
+                              BorderThickness="1"
+                              CornerRadius="2">
+                        <TextBlock Text="{Binding DisplayText}"
+                                   FontSize="16"
+                                   FontWeight="Bold"
+                                   Foreground="#F4F4F6"
+                                   TextWrapping="Wrap"
+                                   TextAlignment="Center"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Center"
+                                   TextTrimming="CharacterEllipsis"
+                                   Margin="6,2" />
+                      </Border>
+                    </Grid>
+
+                    <!-- Active Selection Outline (always crisp on top of GPU-rendered layer) -->
+                    <Border IsVisible="{Binding IsSelected}"
+                            BorderBrush="{StaticResource StudioAccentBrush}"
+                            BorderThickness="1.5"
+                            IsHitTestVisible="False" />
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <!-- Action & Title Safe Margins Overlay -->
+            <Grid IsVisible="{Binding #ViewportHostRoot.ShowSafeMargins}"
+                  IsHitTestVisible="False">
+              <Border Margin="18"
+                      BorderBrush="#663D8BFF"
+                      BorderThickness="1" />
+              <Border Margin="36"
+                      BorderBrush="#55E5A93B"
+                      BorderThickness="1" />
+            </Grid>
+
+            <!-- Drag-Over Highlight Border -->
+            <Border IsVisible="{Binding #ViewportHostRoot.IsDragOver}"
+                    BorderBrush="{StaticResource StudioAccentHoverBrush}"
+                    BorderThickness="2"
+                    Background="#183D8BFF"
+                    IsHitTestVisible="False" />
+          </Grid>
+        </Border>
+      </Grid>
+    </ScrollViewer>
+  </Grid>
+</UserControl>
