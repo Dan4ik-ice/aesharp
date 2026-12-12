@@ -381,6 +381,7 @@ public sealed class Project
 
     public static Project CreateDefault(string name = "Untitled Project")
     {
+        // New projects start with a clean empty composition & Timeline (no auto-generated demo layers).
         var mainComp = new Composition(
             Guid.NewGuid(),
             "Main Comp",
@@ -388,30 +389,7 @@ public sealed class Project
             1080,
             29.97,
             TimeSpan.FromSeconds(10),
-            [
-                new Layer(
-                    Guid.NewGuid(),
-                    "Hero Title Text",
-                    LayerType.Text,
-                    Transform.CreateDefault(1920, 1080) with { PositionY = 480 },
-                    TimeSpan.FromSeconds(0.5),
-                    TimeSpan.FromSeconds(7.5)),
-                new Layer(
-                    Guid.NewGuid(),
-                    "Logo Vector Shape",
-                    LayerType.Shape,
-                    Transform.CreateDefault(1920, 1080) with { ScaleX = 115, ScaleY = 115 },
-                    TimeSpan.FromSeconds(1.0),
-                    TimeSpan.FromSeconds(8.0),
-                    blendMode: BlendMode.Screen),
-                new Layer(
-                    Guid.NewGuid(),
-                    "Deep Slate Background",
-                    LayerType.Solid,
-                    Transform.CreateDefault(1920, 1080),
-                    TimeSpan.Zero,
-                    TimeSpan.FromSeconds(10.0))
-            ]);
+            []);
 
         var project = new Project(
             Guid.NewGuid(),

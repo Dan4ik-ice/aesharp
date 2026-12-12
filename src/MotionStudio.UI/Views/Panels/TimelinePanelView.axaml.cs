@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
@@ -10,11 +11,17 @@ namespace MotionStudio.UI.Views.Panels;
 
 public partial class TimelinePanelView : UserControl
 {
+    public const string TimelineLayerIdDragFormat = "MotionStudio.TimelineLayerId";
+
     private bool _isScrubbingRuler;
     private KeyframeMarker? _draggedKeyframe;
     private double _lastContextMenuPixelX;
     private TimelinePropertyTrackItem? _lastContextMenuTrack;
     private bool _isSyncingVerticalScroll;
+
+    private Point? _layerDragStartPoint;
+    private Guid? _layerDragCandidateId;
+    private bool _isDraggingLayerRow;
 
     public TimelinePanelView()
     {
@@ -30,7 +37,106 @@ public partial class TimelinePanelView : UserControl
     {
         _draggedKeyframe = null;
         _isScrubbingRuler = false;
+        _layerDragStartPoint = null;
+        _layerDragCandidateId = null;
+        _isDraggingLayerRow = false;
         base.OnDetachedFromVisualTree(e);
+    }
+
+    private void OnFitTimelineClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is TimelinePanelViewModel vm)
+        {
+            vm.FitTimelineToViewCommand.Execute(TracksScrollViewer.Bounds.Width);
+        }
+    }
+
+    private void OnTracksPointerWheelChanged(object? sender, PointerWheelEventArgs e)
+    {
+        if (e.KeyModifiers.HasFlag(KeyModifiers.Control) && DataContext is TimelinePanelViewModel vm)
+        {
+            if (e.Delta.Y >= 0)
+            {
+                vm.ZoomInTimelineCommand.Execute(null);
+            }
+            else
+            {
+                vm.ZoomOutTimelineCommand.Execute(null);
+            }
+            e.Handled = true;
+        }
+    }
+
+    private void OnLayerRowPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        // Do not initiate drag reorder if clicking interactive toggle/button/textbox inside the row
+        if (e.Source is Visual src)
+        {
+            var curr = src;
+            while (curr is not null && !ReferenceEquals(curr, sender))
+            {
+                if (curr is Button or ToggleButton or TextBox)
+                {
+                    return;
+                }
+                curr = curr.GetVisualParent();
+            }
+        }
+
+        if (sender is Control { DataContext: TimelineLayerItem item } control &&
+            e.GetCurrentPoint(control).Properties.IsLeftButtonPressed)
+        {
+            _layerDragStartPoint = e.GetPosition(this);
+            _layerDragCandidateId = item.LayerId;
+            _isDraggingLayerRow = false;
+        }
+    }
+
+    private async void OnLayerRowPointerMoved(object? sender, PointerEventArgs e)
+    {
+        if (_isDraggingLayerRow || !_layerDragCandidateId.HasValue || !_layerDragStartPoint.HasValue)
+        {
+            return;
+        }
+
+        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+        {
+            _layerDragStartPoint = null;
+            _layerDragCandidateId = null;
+            return;
+        }
+
+        var delta = e.GetPosition(this) - _layerDragStartPoint.Value;
+        if (Math.Abs(delta.Y) < 6.0 && Math.Abs(delta.X) < 6.0)
+        {
+            return;
+        }
+
+        var draggedId = _layerDragCandidateId.Value;
+        _isDraggingLayerRow = true;
+        _layerDragStartPoint = null;
+        _layerDragCandidateId = null;
+
+        try
+        {
+            var data = new DataObject();
+            data.Set(TimelineLayerIdDragFormat, draggedId.ToString("D"));
+            await DragDrop.DoDragDrop(e, data, DragDropEffects.Move);
+        }
+        catch
+        {
+            // Ignore cancelled drag
+        }
+        finally
+        {
+            _isDraggingLayerRow = false;
+        }
+    }
+
+    private void OnLayerRowPointerReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        _layerDragStartPoint = null;
+        _layerDragCandidateId = null;
     }
 
     private void OnTimelineDragOver(object? sender, DragEventArgs e)
@@ -40,6 +146,13 @@ public partial class TimelinePanelView : UserControl
             if (DataContext is not TimelinePanelViewModel vm)
             {
                 e.DragEffects = DragDropEffects.None;
+                e.Handled = true;
+                return;
+            }
+
+            if (e.Data.Contains(TimelineLayerIdDragFormat))
+            {
+                e.DragEffects = DragDropEffects.Move;
                 e.Handled = true;
                 return;
             }
@@ -79,6 +192,19 @@ public partial class TimelinePanelView : UserControl
                 return;
             }
 
+            if (e.Data.Contains(TimelineLayerIdDragFormat) &&
+                e.Data.Get(TimelineLayerIdDragFormat) is string draggedLayerText &&
+                Guid.TryParse(draggedLayerText, out var draggedLayerId))
+            {
+                var targetLayer = FindTimelineLayerFromVisual(e.Source as Visual);
+                if (targetLayer is not null && targetLayer.LayerId != draggedLayerId)
+                {
+                    vm.ReorderLayerToTarget(draggedLayerId, targetLayer.LayerId);
+                    e.Handled = true;
+                }
+                return;
+            }
+
             if (e.Data.Contains(ProjectPanelView.ProjectItemIdDragFormat) &&
                 e.Data.Get(ProjectPanelView.ProjectItemIdDragFormat) is string idText &&
                 Guid.TryParse(idText, out var parsedId))
@@ -110,6 +236,20 @@ public partial class TimelinePanelView : UserControl
         {
             MotionStudio.Media.MediaDiagnosticsLogger.Shared.LogError("TimelineDrop", "Unhandled exception during timeline drop.", ex);
         }
+    }
+
+    private static TimelineLayerItem? FindTimelineLayerFromVisual(Visual? visual)
+    {
+        var current = visual;
+        while (current is not null)
+        {
+            if (current is StyledElement { DataContext: TimelineLayerItem item })
+            {
+                return item;
+            }
+            current = current.GetVisualParent();
+        }
+        return null;
     }
 
     private void OnTracksScrollChanged(object? sender, ScrollChangedEventArgs e)
@@ -198,7 +338,6 @@ public partial class TimelinePanelView : UserControl
         {
             vm.SelectKeyframeCommand.Execute(marker);
             _draggedKeyframe = marker;
-            // Capture on persistent TracksScrollViewer so recreating KeyframeMarker items during drag never drops pointer capture
             e.Pointer.Capture(TracksScrollViewer);
             e.Handled = true;
         }

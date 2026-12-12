@@ -78,6 +78,12 @@ internal static class D3D11Shaders
         public float CornerRadiusPx;
         public float ChannelMode;
         public float Reserved;
+
+        // Normalized non-destructive crop rect (left, top, right, bottom) in UV [0..1]
+        public float CropLeft;
+        public float CropTop;
+        public float CropRight;
+        public float CropBottom;
     }
 
     internal const string BackgroundHlsl = """
@@ -140,6 +146,7 @@ cbuffer LayerParams : register(b0)
     float  CornerRadiusPx;
     float  ChannelMode;
     float  Reserved;
+    float4 CropRect;
 };
 
 Texture2D LayerTexture : register(t0);
@@ -223,6 +230,12 @@ float4 ApplyChannelView(float4 premul)
 
 float4 PsMain(PsInput input) : SV_TARGET
 {
+    if (input.Uv.x < CropRect.x || input.Uv.x > CropRect.z ||
+        input.Uv.y < CropRect.y || input.Uv.y > CropRect.w)
+    {
+        discard;
+    }
+
     float op = saturate(Opacity);
     if (op <= 0.0001f)
     {

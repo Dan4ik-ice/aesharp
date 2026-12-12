@@ -39,6 +39,18 @@ public sealed partial class CompositionViewerViewModel : ObservableObject
         public bool HasMoved { get; set; }
     }
 
+    private sealed record ActiveLayerScaleState(
+        Guid LayerId,
+        Transform InitialTransform,
+        double StartScaleX,
+        double StartScaleY,
+        double StartDistanceFromCenter)
+    {
+        public double LatestScaleX { get; set; } = StartScaleX;
+        public double LatestScaleY { get; set; } = StartScaleY;
+        public bool HasScaled { get; set; }
+    }
+
     private readonly IProjectSessionService _session;
     private readonly IPlaybackService _playback;
     private readonly IStudioStatusService _statusService;
@@ -54,7 +66,11 @@ public sealed partial class CompositionViewerViewModel : ObservableObject
     private GpuRenderedFrame? _lastGpuRenderedFrame;
     private RenderSceneSnapshot? _lastSubmittedScene;
     private ActiveLayerDragState? _activeDrag;
+    private ActiveLayerScaleState? _activeScale;
+    private CropToolViewModel? _cropTool;
+    private (Guid LayerId, CropHandleKind Handle, CropRect StartCrop, Point StartSurfacePoint, double LayerDisplayW, double LayerDisplayH)? _activeCropDrag;
     private Size _lastObservedSurfaceSize;
+    private Size _containerViewportSize;
     private int _viewportSyncPending;
     private int _gpuUploadPending;
 
@@ -74,7 +90,7 @@ public sealed partial class CompositionViewerViewModel : ObservableObject
     private bool _showEmptyViewportGuide = true;
 
     [ObservableProperty]
-    private string _selectedZoom = "100%";
+    private string _selectedZoom = "Fit";
 
     [ObservableProperty]
     private double _zoomScale = 1.0;
@@ -86,10 +102,31 @@ public sealed partial class CompositionViewerViewModel : ObservableObject
     private string _selectedChannel = "RGB";
 
     [ObservableProperty]
-    private bool _showCheckerboard = true;
+    private bool _showCheckerboard = false;
 
     [ObservableProperty]
     private bool _showSafeMargins;
+
+    [ObservableProperty]
+    private bool _showGridGuides;
+
+    [ObservableProperty]
+    private bool _isSnappingEnabled = true;
+
+    [ObservableProperty]
+    private bool _isFullScreenPreview;
+
+    [ObservableProperty]
+    private bool _isDragFeedbackVisible;
+
+    [ObservableProperty]
+    private string _dragFeedbackText = string.Empty;
+
+    [ObservableProperty]
+    private bool _showSnapGuideVertical;
+
+    [ObservableProperty]
+    private bool _showSnapGuideHorizontal;
 
     [ObservableProperty]
     private string _timecode = "00:00:00:00";
@@ -100,30 +137,65 @@ public sealed partial class CompositionViewerViewModel : ObservableObject
     [ObservableProperty]
     private double _panOffsetY;
 
-    public bool IsDraggingLayer => _activeDrag is not null;
+    public bool IsDraggingLayer => _activeDrag is not null || _activeScale is not null || _activeCropDrag is not null;
+    public bool IsCropOverlayActive => _cropTool?.ShowCropOverlayOnViewer ?? false;
+    public string CropOverlayStatusText => _cropTool is null
+        ? string.Empty
+        : $"Crop: {_cropTool.ActivePresetDisplayName} · {_cropTool.CroppedDimensionsLabel}";
 
-    public ObservableCollection<string> ZoomPresets { get; } = ["Fit", "25%", "50%", "100%", "150%", "200%"];
+    public event EventHandler? FullScreenToggleRequested;
+
+    public ObservableCollection<string> ZoomPresets { get; } = ["Fit", "25%", "50%", "75%", "100%", "150%", "200%"];
     public ObservableCollection<string> ResolutionPresets { get; } = ["Full", "Half", "Third", "Quarter"];
     public ObservableCollection<string> ChannelPresets { get; } = ["RGB", "Alpha", "Red", "Green", "Blue"];
     public ObservableCollection<ViewportLayerItem> ViewportLayers { get; } = [];
 
-    public double CanvasDisplayWidth
+    private (double Width, double Height) ComputeCanvasDisplaySize()
     {
-        get
-        {
-            var comp = _session.ActiveComposition;
-            var baseWidth = 480.0;
-            if (comp is not null && comp.Height > 0)
-            {
-                var aspect = (double)comp.Width / comp.Height;
-                return Math.Clamp(270.0 * aspect, 180.0, 640.0) * ZoomScale;
-            }
+        var comp = _session.ActiveComposition;
+        var aspect = comp is { Width: > 0, Height: > 0 }
+            ? (double)comp.Width / comp.Height
+            : (16.0 / 9.0);
 
-            return baseWidth * ZoomScale;
+        double baseW;
+        double baseH;
+
+        if (_containerViewportSize.Width > 80.0 && _containerViewportSize.Height > 60.0)
+        {
+            var availW = Math.Max(180.0, _containerViewportSize.Width - 40.0);
+            var availH = Math.Max(120.0, _containerViewportSize.Height - 40.0);
+
+            if (availW / availH > aspect)
+            {
+                baseH = availH;
+                baseW = baseH * aspect;
+            }
+            else
+            {
+                baseW = availW;
+                baseH = baseW / aspect;
+            }
         }
+        else
+        {
+            baseH = 270.0;
+            baseW = Math.Clamp(270.0 * aspect, 180.0, 640.0);
+        }
+
+        if (string.Equals(SelectedZoom, "Fit", StringComparison.OrdinalIgnoreCase))
+        {
+            return (Math.Round(baseW), Math.Round(baseH));
+        }
+
+        // Percentage modes scale cleanly relative to a crisp preview reference (or comp pixels if zoomed)
+        var refHeight = _containerViewportSize.Height > 60.0 ? Math.Max(360.0, baseH) : 270.0;
+        var h = refHeight * ZoomScale;
+        var w = h * aspect;
+        return (Math.Round(w), Math.Round(h));
     }
 
-    public double CanvasDisplayHeight => 270.0 * ZoomScale;
+    public double CanvasDisplayWidth => ComputeCanvasDisplaySize().Width;
+    public double CanvasDisplayHeight => ComputeCanvasDisplaySize().Height;
 
     public CompositionViewerViewModel(
         IProjectSessionService session,
@@ -214,6 +286,74 @@ public sealed partial class CompositionViewerViewModel : ObservableObject
         };
     }
 
+    public void AttachCropTool(CropToolViewModel cropTool)
+    {
+        if (_cropTool is not null)
+        {
+            _cropTool.CropOverlayChanged -= OnCropToolOverlayChanged;
+        }
+
+        _cropTool = cropTool;
+        _cropTool.CropOverlayChanged += OnCropToolOverlayChanged;
+        OnCropToolOverlayChanged(this, EventArgs.Empty);
+    }
+
+    private void OnCropToolOverlayChanged(object? sender, EventArgs e)
+    {
+        OnPropertyChanged(nameof(IsCropOverlayActive));
+        OnPropertyChanged(nameof(CropOverlayStatusText));
+        SyncViewportLayers();
+    }
+
+    [RelayCommand]
+    private void ApplyActiveCrop() => _cropTool?.ApplyCropCommand.Execute(null);
+
+    [RelayCommand]
+    private void ResetActiveCrop() => _cropTool?.ResetCropCommand.Execute(null);
+
+    [RelayCommand]
+    private void CancelActiveCrop() => _cropTool?.CancelCropEditCommand.Execute(null);
+
+    public bool BeginCropHandleDrag(Guid layerId, CropHandleKind handle, Point surfacePoint)
+    {
+        if (_cropTool is null || !_cropTool.ShowCropOverlayOnViewer || _cropTool.SelectedLayer?.LayerId != layerId)
+        {
+            return false;
+        }
+
+        var item = ViewportLayers.FirstOrDefault(v => v.LayerId == layerId);
+        if (item is null || item.DisplayWidthPx <= 1.0 || item.DisplayHeightPx <= 1.0)
+        {
+            return false;
+        }
+
+        _activeCropDrag = (layerId, handle, _cropTool.DraftCrop with { }, surfacePoint, item.DisplayWidthPx, item.DisplayHeightPx);
+        DragFeedbackText = $"Crop: {_cropTool.CroppedDimensionsLabel}";
+        IsDragFeedbackVisible = true;
+        return true;
+    }
+
+    public void UpdateCropHandleDrag(Point currentSurfacePoint)
+    {
+        if (_activeCropDrag is null || _cropTool is null)
+        {
+            return;
+        }
+
+        var drag = _activeCropDrag.Value;
+        var deltaNormX = (currentSurfacePoint.X - drag.StartSurfacePoint.X) / Math.Max(1.0, drag.LayerDisplayW);
+        var deltaNormY = (currentSurfacePoint.Y - drag.StartSurfacePoint.Y) / Math.Max(1.0, drag.LayerDisplayH);
+        _cropTool.UpdateDraftFromInteractiveDrag(drag.Handle, drag.StartCrop, deltaNormX, deltaNormY);
+        DragFeedbackText = $"Crop: {_cropTool.ActivePresetDisplayName} · {_cropTool.CroppedDimensionsLabel}";
+        IsDragFeedbackVisible = true;
+    }
+
+    public void EndCropHandleDrag()
+    {
+        _activeCropDrag = null;
+        ClearDragFeedback();
+    }
+
     public GpuRenderedFrame? LastGpuRenderedFrame
     {
         get { lock (_syncLock) { return _lastGpuRenderedFrame; } }
@@ -236,6 +376,25 @@ public sealed partial class CompositionViewerViewModel : ObservableObject
         }
 
         return scene is null ? null : _renderEngine.RenderFrame(scene);
+    }
+
+    public void OnContainerSizeChanged(Size containerSize)
+    {
+        if (containerSize.Width <= 80.0 || containerSize.Height <= 60.0)
+        {
+            return;
+        }
+
+        if (Math.Abs(containerSize.Width - _containerViewportSize.Width) < 2.0 &&
+            Math.Abs(containerSize.Height - _containerViewportSize.Height) < 2.0)
+        {
+            return;
+        }
+
+        _containerViewportSize = containerSize;
+        OnPropertyChanged(nameof(CanvasDisplayWidth));
+        OnPropertyChanged(nameof(CanvasDisplayHeight));
+        SyncViewportLayers();
     }
 
     public void OnViewportSizeChanged(Size surfaceSize)
@@ -301,12 +460,13 @@ public sealed partial class CompositionViewerViewModel : ObservableObject
     {
         ZoomScale = value switch
         {
-            "25%" => 0.45,
-            "50%" => 0.7,
+            "25%" => 0.35,
+            "50%" => 0.6,
+            "75%" => 0.8,
             "Fit" => 1.0,
             "100%" => 1.0,
-            "150%" => 1.35,
-            "200%" => 1.75,
+            "150%" => 1.4,
+            "200%" => 1.85,
             _ => 1.0
         };
 
@@ -344,6 +504,29 @@ public sealed partial class CompositionViewerViewModel : ObservableObject
     partial void OnShowSafeMarginsChanged(bool value)
     {
         _statusService.SetStatus(value ? "Title/Action safe margins visible" : "Safe margins hidden");
+    }
+
+    partial void OnShowGridGuidesChanged(bool value)
+    {
+        _statusService.SetStatus(value ? "Grid and center guides visible" : "Grid and center guides hidden");
+    }
+
+    [RelayCommand]
+    private void ToggleFullScreenPreview()
+    {
+        FullScreenToggleRequested?.Invoke(this, EventArgs.Empty);
+    }
+
+    [RelayCommand]
+    private void QuickAddLayer(LayerType layerType)
+    {
+        if (_session.ActiveComposition is null)
+        {
+            return;
+        }
+
+        var created = _session.AddLayer(layerType);
+        _statusService.SetStatus($"Added {layerType} layer: {created.Name}");
     }
 
     public bool CanDropProjectItem(ProjectItemNode? node)
@@ -524,6 +707,11 @@ public sealed partial class CompositionViewerViewModel : ObservableObject
             OriginalPosXKeyframeValue: posXProp?.FindKeyframeAtFrame(frame)?.Value,
             OriginalPosYKeyframeValue: posYProp?.FindKeyframeAtFrame(frame)?.Value);
 
+        DragFeedbackText = $"X: {evalTransform.PositionX:0.0}   Y: {evalTransform.PositionY:0.0}";
+        IsDragFeedbackVisible = true;
+        ShowSnapGuideVertical = false;
+        ShowSnapGuideHorizontal = false;
+
         return true;
     }
 
@@ -534,6 +722,7 @@ public sealed partial class CompositionViewerViewModel : ObservableObject
         var layer = drag is null ? null : comp?.FindLayer(drag.LayerId);
         if (drag is null || comp is null || layer is null || layer.IsLocked)
         {
+            ClearDragFeedback();
             _activeDrag = null;
             return;
         }
@@ -550,6 +739,30 @@ public sealed partial class CompositionViewerViewModel : ObservableObject
 
         var nextX = Math.Round(drag.StartPositionX + deltaCompX, 1);
         var nextY = Math.Round(drag.StartPositionY + deltaCompY, 1);
+
+        // Gentle center snapping when Snapping is enabled
+        var snappedX = false;
+        var snappedY = false;
+        if (IsSnappingEnabled)
+        {
+            var centerX = comp.Width / 2.0;
+            var centerY = comp.Height / 2.0;
+            if (Math.Abs(nextX - centerX) <= 12.0)
+            {
+                nextX = Math.Round(centerX, 1);
+                snappedX = true;
+            }
+            if (Math.Abs(nextY - centerY) <= 12.0)
+            {
+                nextY = Math.Round(centerY, 1);
+                snappedY = true;
+            }
+        }
+
+        ShowSnapGuideVertical = snappedX;
+        ShowSnapGuideHorizontal = snappedY;
+        DragFeedbackText = $"X: {nextX:0.0}   Y: {nextY:0.0}";
+        IsDragFeedbackVisible = true;
 
         if (Math.Abs(nextX - drag.LatestPositionX) < 0.05 && Math.Abs(nextY - drag.LatestPositionY) < 0.05)
         {
@@ -590,6 +803,7 @@ public sealed partial class CompositionViewerViewModel : ObservableObject
 
     public void EndLayerDrag()
     {
+        ClearDragFeedback();
         var drag = _activeDrag;
         _activeDrag = null;
         if (drag is null)
@@ -642,6 +856,8 @@ public sealed partial class CompositionViewerViewModel : ObservableObject
 
     public void CancelLayerDrag()
     {
+        ClearDragFeedback();
+        CancelLayerScale();
         var drag = _activeDrag;
         _activeDrag = null;
         if (drag is null)
@@ -693,6 +909,121 @@ public sealed partial class CompositionViewerViewModel : ObservableObject
         }
 
         SyncViewportLayers();
+    }
+
+    public bool BeginLayerScale(Guid layerId, Point surfacePoint, Size? actualSurfaceSize = null)
+    {
+        CancelLayerDrag();
+
+        var comp = _session.ActiveComposition;
+        var layer = comp?.FindLayer(layerId);
+        if (comp is null || layer is null || layer.IsLocked)
+        {
+            return false;
+        }
+
+        _session.SelectLayer(layerId);
+        var frame = _playback.CurrentFrame;
+        var (evalTransform, _) = AnimationEvaluator.EvaluateLayerState(layer, frame);
+
+        var surfaceW = actualSurfaceSize is { Width: > 1.0 } ? actualSurfaceSize.Value.Width : Math.Max(1.0, CanvasDisplayWidth);
+        var surfaceH = actualSurfaceSize is { Height: > 1.0 } ? actualSurfaceSize.Value.Height : Math.Max(1.0, CanvasDisplayHeight);
+        var centerPx = new Point((evalTransform.PositionX / comp.Width) * surfaceW, (evalTransform.PositionY / comp.Height) * surfaceH);
+        var dist = Math.Max(8.0, double.Hypot(surfacePoint.X - centerPx.X, surfacePoint.Y - centerPx.Y));
+
+        _activeScale = new ActiveLayerScaleState(
+            LayerId: layerId,
+            InitialTransform: layer.Transform with { },
+            StartScaleX: evalTransform.ScaleX,
+            StartScaleY: evalTransform.ScaleY,
+            StartDistanceFromCenter: dist);
+
+        DragFeedbackText = $"Scale: {evalTransform.ScaleX:0.#}% × {evalTransform.ScaleY:0.#}%";
+        IsDragFeedbackVisible = true;
+        return true;
+    }
+
+    public void UpdateLayerScale(Point currentSurfacePoint, Size? actualSurfaceSize = null)
+    {
+        var scale = _activeScale;
+        var comp = _session.ActiveComposition;
+        var layer = scale is null ? null : comp?.FindLayer(scale.LayerId);
+        if (scale is null || comp is null || layer is null || layer.IsLocked)
+        {
+            ClearDragFeedback();
+            _activeScale = null;
+            return;
+        }
+
+        var surfaceW = actualSurfaceSize is { Width: > 1.0 } ? actualSurfaceSize.Value.Width : Math.Max(1.0, CanvasDisplayWidth);
+        var surfaceH = actualSurfaceSize is { Height: > 1.0 } ? actualSurfaceSize.Value.Height : Math.Max(1.0, CanvasDisplayHeight);
+        var centerPx = new Point((scale.InitialTransform.PositionX / comp.Width) * surfaceW, (scale.InitialTransform.PositionY / comp.Height) * surfaceH);
+        var currentDist = Math.Max(4.0, double.Hypot(currentSurfacePoint.X - centerPx.X, currentSurfacePoint.Y - centerPx.Y));
+        var ratio = currentDist / scale.StartDistanceFromCenter;
+
+        var nextScaleX = Math.Clamp(Math.Round(scale.StartScaleX * ratio, 1), 5.0, 2000.0);
+        var nextScaleY = Math.Clamp(Math.Round(scale.StartScaleY * ratio, 1), 5.0, 2000.0);
+
+        scale.LatestScaleX = nextScaleX;
+        scale.LatestScaleY = nextScaleY;
+        scale.HasScaled = Math.Abs(nextScaleX - scale.StartScaleX) >= 0.1 || Math.Abs(nextScaleY - scale.StartScaleY) >= 0.1;
+
+        DragFeedbackText = $"Scale: {nextScaleX:0.#}% × {nextScaleY:0.#}%";
+        IsDragFeedbackVisible = true;
+
+        _session.PreviewLayerTransform(
+            scale.LayerId,
+            scale.InitialTransform with { ScaleX = nextScaleX, ScaleY = nextScaleY });
+    }
+
+    public void EndLayerScale()
+    {
+        ClearDragFeedback();
+        var scale = _activeScale;
+        _activeScale = null;
+        if (scale is null)
+        {
+            return;
+        }
+
+        var layer = _session.ActiveComposition?.FindLayer(scale.LayerId);
+        if (layer is null || layer.IsLocked)
+        {
+            return;
+        }
+
+        if (!scale.HasScaled)
+        {
+            _session.PreviewLayerTransform(scale.LayerId, scale.InitialTransform);
+            return;
+        }
+
+        _session.CommitLayerTransform(
+            scale.LayerId,
+            scale.InitialTransform,
+            scale.InitialTransform with { ScaleX = scale.LatestScaleX, ScaleY = scale.LatestScaleY });
+        _statusService.SetStatus($"Scaled {layer.Name} to {scale.LatestScaleX:0.#}%");
+    }
+
+    public void CancelLayerScale()
+    {
+        var scale = _activeScale;
+        _activeScale = null;
+        if (scale is null)
+        {
+            return;
+        }
+
+        _session.PreviewLayerTransform(scale.LayerId, scale.InitialTransform);
+        ClearDragFeedback();
+        SyncViewportLayers();
+    }
+
+    private void ClearDragFeedback()
+    {
+        IsDragFeedbackVisible = false;
+        ShowSnapGuideVertical = false;
+        ShowSnapGuideHorizontal = false;
     }
 
     public void MoveLayerBySurfaceDelta(Guid layerId, Vector surfaceDelta)
@@ -886,6 +1217,9 @@ public sealed partial class CompositionViewerViewModel : ObservableObject
                 : layer.Name;
             var opacityNormalized = Math.Clamp(evalOpacity / 100.0, 0.0, 1.0);
 
+            var isEditingCropOnLayer = _cropTool is { ShowCropOverlayOnViewer: true } &&
+                                       _cropTool.SelectedLayer?.LayerId == layer.LayerId;
+
             if (gpuLayerCommands is not null)
             {
                 List<RenderEffectCommand>? evaluatedEffects = null;
@@ -915,6 +1249,10 @@ public sealed partial class CompositionViewerViewModel : ObservableObject
                     }
                 }
 
+                // During active interactive Crop editing on this layer, render the full source texture so
+                // the user sees the darkened cropped-out margin while adjusting the interactive crop box.
+                var gpuCrop = isEditingCropOnLayer ? CropRect.Full : layer.Crop;
+
                 gpuLayerCommands.Add(new RenderLayerCommand(
                     LayerId: layer.LayerId,
                     LayerType: layer.LayerType,
@@ -934,8 +1272,22 @@ public sealed partial class CompositionViewerViewModel : ObservableObject
                     TextureKeyId: asset?.AssetId ?? layer.LayerId,
                     IsMissingMedia: isMissingMedia,
                     CornerRadiusPx: layer.LayerType == LayerType.Shape ? 16.0 : 0.0,
-                    Effects: evaluatedEffects));
+                    Effects: evaluatedEffects,
+                    CropLeft: gpuCrop.Left,
+                    CropTop: gpuCrop.Top,
+                    CropRight: gpuCrop.Right,
+                    CropBottom: gpuCrop.Bottom));
             }
+
+            var activeDraftCrop = isEditingCropOnLayer ? _cropTool!.DraftCrop : layer.Crop;
+            var cropLeftPx = Math.Clamp(activeDraftCrop.Left, 0.0, 1.0) * displayW;
+            var cropTopPx = Math.Clamp(activeDraftCrop.Top, 0.0, 1.0) * displayH;
+            var cropRightPx = Math.Clamp(activeDraftCrop.Right, 0.0, 1.0) * displayW;
+            var cropBottomPx = Math.Clamp(activeDraftCrop.Bottom, 0.0, 1.0) * displayH;
+            var cropWidthPx = Math.Max(4.0, cropRightPx - cropLeftPx);
+            var cropHeightPx = Math.Max(4.0, cropBottomPx - cropTopPx);
+            var cropRightMaskWidth = Math.Max(0.0, displayW - cropRightPx);
+            var cropBottomMaskHeight = Math.Max(0.0, displayH - cropBottomPx);
 
             if (existingById.TryGetValue(layer.LayerId, out var existingItem))
             {
@@ -962,6 +1314,15 @@ public sealed partial class CompositionViewerViewModel : ObservableObject
                     existingItem.PreviewBitmap = previewBitmap;
                 }
                 existingItem.IsSelected = selectedId == layer.LayerId;
+                existingItem.ShowCropOverlay = isEditingCropOnLayer;
+                existingItem.CropLeftPx = cropLeftPx;
+                existingItem.CropTopPx = cropTopPx;
+                existingItem.CropWidthPx = cropWidthPx;
+                existingItem.CropHeightPx = cropHeightPx;
+                existingItem.CropRightMaskLeftPx = cropRightPx;
+                existingItem.CropRightMaskWidthPx = cropRightMaskWidth;
+                existingItem.CropBottomMaskTopPx = cropBottomPx;
+                existingItem.CropBottomMaskHeightPx = cropBottomMaskHeight;
             }
             else
             {
@@ -982,7 +1343,16 @@ public sealed partial class CompositionViewerViewModel : ObservableObject
                     PreviewBitmap = previewBitmap,
                     IsMissingMedia = isMissingMedia,
                     IsGpuRendered = gpuActive,
-                    IsSelected = selectedId == layer.LayerId
+                    IsSelected = selectedId == layer.LayerId,
+                    ShowCropOverlay = isEditingCropOnLayer,
+                    CropLeftPx = cropLeftPx,
+                    CropTopPx = cropTopPx,
+                    CropWidthPx = cropWidthPx,
+                    CropHeightPx = cropHeightPx,
+                    CropRightMaskLeftPx = cropRightPx,
+                    CropRightMaskWidthPx = cropRightMaskWidth,
+                    CropBottomMaskTopPx = cropBottomPx,
+                    CropBottomMaskHeightPx = cropBottomMaskHeight
                 };
 
                 if (targetIdx <= ViewportLayers.Count)

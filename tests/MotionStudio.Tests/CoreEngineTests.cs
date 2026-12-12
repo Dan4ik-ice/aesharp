@@ -25,7 +25,7 @@ public sealed class CoreEngineTests
         Assert.NotNull(session.ActiveComposition);
         Assert.Equal(1920, session.ActiveComposition!.Width);
         Assert.Equal(1080, session.ActiveComposition.Height);
-        Assert.Equal(3, session.ActiveComposition.Layers.Count);
+        Assert.Empty(session.ActiveComposition.Layers);
         Assert.False(undoRedo.CanUndo);
 
         session.CreateNewProject("Commercial Spot");
@@ -82,8 +82,10 @@ public sealed class CoreEngineTests
     {
         var session = CreateSession(out var undoRedo, out _);
         var comp = session.ActiveComposition!;
-        var first = comp.Layers[0];
-        var second = comp.Layers[1];
+        var second = session.AddLayer(LayerType.Shape, "Second Layer");
+        var first = session.AddLayer(LayerType.Text, "First Layer");
+        Assert.Same(first, comp.Layers[0]);
+        Assert.Same(second, comp.Layers[1]);
 
         session.SelectLayer(second.LayerId);
         Assert.Same(second, session.SelectedLayer);
@@ -112,7 +114,8 @@ public sealed class CoreEngineTests
     public void TransformAndLayerFlags_UpdateAndUndoRedoCleanly()
     {
         var session = CreateSession(out var undoRedo, out _);
-        var layer = session.SelectedLayer!;
+        var layer = session.AddLayer(LayerType.Text, "Hero Layer");
+        undoRedo.Clear();
         var originalTransform = layer.Transform with { };
 
         var updated = originalTransform with
@@ -223,6 +226,8 @@ public sealed class CoreEngineTests
     {
         var session = CreateSession(out var undoRedo, out _);
         var comp = session.ActiveComposition!;
+        session.AddLayer(LayerType.Solid, "Base Background");
+        session.AddLayer(LayerType.Shape, "Mid Graphic");
         var initialCount = comp.Layers.Count;
 
         // 1. Create a layer
@@ -273,6 +278,62 @@ public sealed class CoreEngineTests
             Assert.Equal(comp.Layers.Count, reopenedComp.Layers.Count);
             Assert.Equal("Main Lower Third", reopenedComp.Layers[2].Name);
             Assert.Equal(created.LayerId, reopenedComp.Layers[2].LayerId);
+        }
+        finally
+        {
+            if (File.Exists(tempFile))
+            {
+                File.Delete(tempFile);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task LayerCrop_AspectRatioCalculationUndoRedoAndJsonPersistence_WorkCleanly()
+    {
+        // 1. 16:10 (1600x1000) -> 1:1 square should center-crop horizontally to 62.5% width
+        var squareFrom16x10 = CropRect.CalculateForPreset(CropAspectPreset.Square1x1, 1600, 1000);
+        Assert.Equal(0.1875, squareFrom16x10.Left, 4);
+        Assert.Equal(0.8125, squareFrom16x10.Right, 4);
+        Assert.Equal(0.0, squareFrom16x10.Top, 4);
+        Assert.Equal(1.0, squareFrom16x10.Bottom, 4);
+        Assert.True(squareFrom16x10.IsCropped);
+
+        // 16:9 -> 9:16 vertical crop
+        var verticalFrom16x9 = CropRect.CalculateForPreset(CropAspectPreset.Portrait9x16, 1920, 1080);
+        Assert.Equal(0.0, verticalFrom16x9.Top, 4);
+        Assert.Equal(1.0, verticalFrom16x9.Bottom, 4);
+        Assert.Equal((9.0 / 16.0) / (16.0 / 9.0), verticalFrom16x9.Width, 3);
+
+        // 2. Session UpdateLayerCrop + Undo / Redo + JSON roundtrip
+        var session = CreateSession(out var undoRedo, out _);
+        var imgLayer = session.AddLayer(LayerType.Image, "Hero Photo");
+
+        session.UpdateLayerCrop(imgLayer.LayerId, squareFrom16x10, CropAspectPreset.Square1x1);
+        Assert.Equal(squareFrom16x10, imgLayer.Crop);
+        Assert.Equal(CropAspectPreset.Square1x1, imgLayer.CropAspectPreset);
+
+        Assert.True(undoRedo.Undo());
+        Assert.Equal(CropRect.Full, imgLayer.Crop);
+        Assert.Equal(CropAspectPreset.Original, imgLayer.CropAspectPreset);
+
+        Assert.True(undoRedo.Redo());
+        Assert.Equal(squareFrom16x10, imgLayer.Crop);
+
+        var tempFile = Path.Combine(Path.GetTempPath(), $"ms_crop_{Guid.NewGuid():N}.motionstudio");
+        try
+        {
+            var saveResult = await session.SaveProjectAsAsync(tempFile);
+            Assert.True(saveResult.IsSuccess);
+
+            var reopened = CreateSession(out _, out _);
+            var openResult = await reopened.OpenProjectAsync(tempFile);
+            Assert.True(openResult.IsSuccess);
+
+            var restored = reopened.ActiveComposition!.FindLayer(imgLayer.LayerId)!;
+            Assert.Equal(0.1875, restored.Crop.Left, 4);
+            Assert.Equal(0.8125, restored.Crop.Right, 4);
+            Assert.Equal(CropAspectPreset.Square1x1, restored.CropAspectPreset);
         }
         finally
         {

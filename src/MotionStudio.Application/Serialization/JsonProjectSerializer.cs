@@ -215,6 +215,16 @@ public sealed class JsonProjectSerializer : IProjectSerializer
         MediaAssetId = layer.MediaAssetId,
         LabelColorHex = layer.LabelColorHex,
         TextContent = layer.TextContent,
+        Crop = (layer.Crop.IsCropped || layer.CropAspectPreset != CropAspectPreset.Original)
+            ? new CropRectDto
+            {
+                Left = layer.Crop.Left,
+                Top = layer.Crop.Top,
+                Right = layer.Crop.Right,
+                Bottom = layer.Crop.Bottom,
+                AspectPreset = layer.CropAspectPreset
+            }
+            : null,
         AnimatedProperties = layer.AnimatedProperties.Values
             .Where(p => p.IsAnimated)
             .Select(p => new AnimatedPropertyDto
@@ -294,6 +304,11 @@ public sealed class JsonProjectSerializer : IProjectSerializer
             };
         });
 
+        var crop = dto.Crop is null
+            ? CropRect.Full
+            : new CropRect(dto.Crop.Left, dto.Crop.Top, dto.Crop.Right, dto.Crop.Bottom).Validate();
+        var cropPreset = dto.Crop?.AspectPreset ?? CropAspectPreset.Original;
+
         return new Layer(
             dto.LayerId,
             dto.Name,
@@ -310,7 +325,9 @@ public sealed class JsonProjectSerializer : IProjectSerializer
             animatedProps,
             dto.TextContent,
             dto.MediaAssetId,
-            effects);
+            effects,
+            crop,
+            cropPreset);
     }
 
     private static ProjectItemDto ToDto(ProjectItem item) => new()

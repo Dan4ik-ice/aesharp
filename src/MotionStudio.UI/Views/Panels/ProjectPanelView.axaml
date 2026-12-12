@@ -8,25 +8,130 @@
              x:DataType="vm:ProjectPanelViewModel"
              x:Name="ProjectRoot"
              DragDrop.AllowDrop="True">
+  <UserControl.Styles>
+    <!-- Media Grid Card Item Style -->
+    <Style Selector="ListBox.media-grid > ListBoxItem">
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Margin" Value="0,0,6,6" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="CornerRadius" Value="5" />
+    </Style>
+    <Style Selector="ListBox.media-grid > ListBoxItem /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="CornerRadius" Value="5" />
+    </Style>
+    <Style Selector="ListBox.media-grid > ListBoxItem:pointerover Border.media-card">
+      <Setter Property="BorderBrush" Value="#484F5A" />
+      <Setter Property="Background" Value="#262A30" />
+    </Style>
+    <Style Selector="ListBox.media-grid > ListBoxItem:selected Border.media-card">
+      <Setter Property="BorderBrush" Value="{StaticResource StudioAccentBrush}" />
+      <Setter Property="Background" Value="#282C33" />
+    </Style>
+
+    <!-- Composition Card Active Border -->
+    <Style Selector="Border.comp-card">
+      <Setter Property="Background" Value="{StaticResource StudioBgCanvasBrush}" />
+      <Setter Property="BorderBrush" Value="{StaticResource StudioBorderSubtleBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="4" />
+      <Setter Property="Padding" Value="8,6" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Border.comp-card:pointerover">
+      <Setter Property="Background" Value="{StaticResource StudioBgHoverBrush}" />
+      <Setter Property="BorderBrush" Value="{StaticResource StudioBorderBrush}" />
+    </Style>
+    <Style Selector="Border.comp-card.active-comp">
+      <Setter Property="Background" Value="{StaticResource StudioBgSelectedBrush}" />
+      <Setter Property="BorderBrush" Value="{StaticResource StudioToggleCheckedBorderBrush}" />
+    </Style>
+  </UserControl.Styles>
+
   <Border Classes="studio-panel">
-    <Grid RowDefinitions="Auto,Auto,*,Auto">
-      <!-- Header -->
+    <Grid RowDefinitions="Auto,Auto,Auto,*,Auto">
+      <!-- 1. Media Library & Comps Header Tabs -->
       <Border Grid.Row="0" Classes="studio-panel-header">
-        <Grid ColumnDefinitions="*,Auto,Auto">
-          <TextBlock Text="Project" Classes="panel-title" />
-          <TextBlock Grid.Column="1"
-                     Text="{Binding ProjectFileLabel}"
-                     FontSize="10.5"
-                     Foreground="{StaticResource StudioTextMutedBrush}"
-                     VerticalAlignment="Center"
-                     Margin="0,0,6,0"
-                     TextTrimming="CharacterEllipsis" />
-          <Button Grid.Column="2"
+        <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto">
+          <!-- Media Library Tab -->
+          <Button Grid.Column="0"
+                  Background="Transparent"
+                  BorderThickness="0"
+                  Padding="0"
+                  VerticalAlignment="Stretch"
+                  Cursor="Hand"
+                  Command="{Binding SelectCategoryCommand}"
+                  CommandParameter="All Media"
+                  ToolTip.Tip="Media Library (Images, Videos, and Audio)">
+            <Grid>
+              <Border Classes="panel-tab-active" IsVisible="{Binding IsMediaCategorySelected}">
+                <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                  <Path Data="{StaticResource IconFootage}" Width="11.5" Height="11.5" Stretch="Uniform"
+                        Stroke="{StaticResource StudioTextSecondaryBrush}" StrokeThickness="1.35" />
+                  <TextBlock Text="Media Library" Classes="panel-title" />
+                </StackPanel>
+              </Border>
+              <Border Padding="2,0" IsVisible="{Binding !IsMediaCategorySelected}">
+                <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                  <Path Data="{StaticResource IconFootage}" Width="11.5" Height="11.5" Stretch="Uniform"
+                        Stroke="{StaticResource StudioTextMutedBrush}" StrokeThickness="1.35" />
+                  <TextBlock Text="Media Library" FontSize="11.5" FontWeight="Medium" Foreground="{StaticResource StudioTextSecondaryBrush}" VerticalAlignment="Center" />
+                </StackPanel>
+              </Border>
+            </Grid>
+          </Button>
+
+          <!-- Clearly Distinguishable Compositions Tab -->
+          <Button Grid.Column="1"
+                  Background="Transparent"
+                  BorderThickness="0"
+                  Padding="0"
+                  Margin="10,0,0,0"
+                  VerticalAlignment="Stretch"
+                  Cursor="Hand"
+                  Command="{Binding SelectCategoryCommand}"
+                  CommandParameter="Comps"
+                  ToolTip.Tip="Compositions &amp; Studio Objects">
+            <Grid>
+              <Border Classes="panel-tab-active" IsVisible="{Binding IsCompsSelected}">
+                <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                  <Path Data="{StaticResource IconComposition}" Width="11" Height="11" Stretch="Uniform"
+                        Stroke="{StaticResource StudioTextSecondaryBrush}" StrokeThickness="1.35" />
+                  <TextBlock Text="Comps" Classes="panel-title" />
+                </StackPanel>
+              </Border>
+              <Border Padding="2,0" IsVisible="{Binding !IsCompsSelected}">
+                <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                  <Path Data="{StaticResource IconComposition}" Width="11" Height="11" Stretch="Uniform"
+                        Stroke="{StaticResource StudioTextMutedBrush}" StrokeThickness="1.35" />
+                  <TextBlock Text="Comps" FontSize="11" FontWeight="Medium" Foreground="{StaticResource StudioTextMutedBrush}" VerticalAlignment="Center" />
+                </StackPanel>
+              </Border>
+            </Grid>
+          </Button>
+
+          <!-- Item Count Pill -->
+          <Border Grid.Column="3"
+                  Background="{StaticResource StudioBgControlBrush}"
+                  BorderBrush="{StaticResource StudioBorderSubtleBrush}"
+                  BorderThickness="1"
+                  CornerRadius="10"
+                  Padding="7,1"
+                  Margin="4,0,3,0"
+                  VerticalAlignment="Center">
+            <TextBlock Text="{Binding HeaderCountLabel}"
+                       FontSize="9.5"
+                       FontWeight="Medium"
+                       Foreground="{StaticResource StudioTextSecondaryBrush}" />
+          </Border>
+
+          <Button Grid.Column="4"
                   Classes="icon-btn"
-                  ToolTip.Tip="Import Media or Create Object">
+                  Width="22" Height="22"
+                  ToolTip.Tip="Import Media or Create Composition / Object">
             <Button.Flyout>
               <MenuFlyout>
-                <MenuItem Header="Import Media..." Command="{Binding ImportMediaCommand}" />
+                <MenuItem Header="Import Media..." InputGesture="Ctrl+I" Command="{Binding ImportMediaCommand}" />
                 <Separator />
                 <MenuItem Header="New Composition..." Command="{Binding CreateCompositionCommand}" />
                 <Separator />
@@ -36,7 +141,7 @@
               </MenuFlyout>
             </Button.Flyout>
             <Path Data="{StaticResource IconPlus}"
-                  Width="11" Height="11" Stretch="Uniform"
+                  Width="10.5" Height="10.5" Stretch="Uniform"
                   Stroke="{StaticResource StudioTextSecondaryBrush}"
                   StrokeThickness="1.5"
                   StrokeLineCap="Round" />
@@ -44,98 +149,410 @@
         </Grid>
       </Border>
 
-      <!-- Filter Bar -->
+      <!-- 2. Single-Row Media Category Filter Pills (All Media / Videos / Images / Audio) -->
       <Border Grid.Row="1"
+              IsVisible="{Binding IsMediaCategorySelected}"
+              Background="{StaticResource StudioBgPanelBrush}"
+              BorderBrush="{StaticResource StudioBorderSubtleBrush}"
+              BorderThickness="0,0,0,1"
+              Padding="8,5">
+        <StackPanel Orientation="Horizontal" Spacing="3">
+          <Button Classes="chip-btn" Classes.active="{Binding IsAllMediaSelected}"
+                  Padding="6,2" FontSize="10"
+                  Content="All Media"
+                  Command="{Binding SelectCategoryCommand}" CommandParameter="All Media"
+                  ToolTip.Tip="Show all imported images, videos, and audio" />
+          <Button Classes="chip-btn" Classes.active="{Binding IsVideosSelected}"
+                  Padding="6,2" FontSize="10"
+                  Content="Videos"
+                  Command="{Binding SelectCategoryCommand}" CommandParameter="Videos"
+                  ToolTip.Tip="Filter imported videos" />
+          <Button Classes="chip-btn" Classes.active="{Binding IsImagesSelected}"
+                  Padding="6,2" FontSize="10"
+                  Content="Images"
+                  Command="{Binding SelectCategoryCommand}" CommandParameter="Images"
+                  ToolTip.Tip="Filter imported images" />
+          <Button Classes="chip-btn" Classes.active="{Binding IsAudioSelected}"
+                  Padding="6,2" FontSize="10"
+                  Content="Audio"
+                  Command="{Binding SelectCategoryCommand}" CommandParameter="Audio"
+                  ToolTip.Tip="Filter imported audio" />
+        </StackPanel>
+      </Border>
+
+      <!-- 3. Compact Search & Import Bar (appears once media exists, when searching, or in Comps) -->
+      <Border Grid.Row="2"
+              IsVisible="{Binding ShowCompactImportControls}"
               Padding="8,6"
               BorderBrush="{StaticResource StudioBorderSubtleBrush}"
               BorderThickness="0,0,0,1">
-        <Grid ColumnDefinitions="*,Auto" >
-          <TextBox Classes="studio-input"
-                   Watermark="Filter project items..."
-                   Text="{Binding SearchQuery, Mode=TwoWay}" />
+        <Grid ColumnDefinitions="*,Auto">
+          <Grid>
+            <TextBox Classes="studio-input"
+                     Padding="24,3,22,3"
+                     Watermark="Search media..."
+                     Text="{Binding SearchQuery, Mode=TwoWay}" />
+            <Path Data="{StaticResource IconSearch}"
+                  Width="11" Height="11" Stretch="Uniform"
+                  Stroke="{StaticResource StudioTextMutedBrush}"
+                  StrokeThickness="1.35"
+                  HorizontalAlignment="Left"
+                  VerticalAlignment="Center"
+                  Margin="8,0,0,0"
+                  IsHitTestVisible="False" />
+            <Button Classes="icon-btn"
+                    Width="18" Height="18"
+                    HorizontalAlignment="Right"
+                    VerticalAlignment="Center"
+                    Margin="0,0,3,0"
+                    IsVisible="{Binding HasSearchQuery}"
+                    Command="{Binding ClearSearchCommand}"
+                    ToolTip.Tip="Clear Search">
+              <Path Data="{StaticResource IconClose}" Width="8" Height="8" Stretch="Uniform"
+                    Stroke="{StaticResource StudioTextSecondaryBrush}" StrokeThickness="1.5" StrokeLineCap="Round" />
+            </Button>
+          </Grid>
+
           <Button Grid.Column="1"
                   Classes="studio-btn"
-                  Content="Import"
                   Margin="6,0,0,0"
                   Padding="8,3"
+                  Height="24"
                   FontSize="10.5"
+                  IsVisible="{Binding IsMediaCategorySelected}"
                   Command="{Binding ImportMediaCommand}"
-                  ToolTip.Tip="Import Images, Video, or Audio (Ctrl+I)" />
+                  ToolTip.Tip="Import Videos, Images, or Audio (Ctrl+I)">
+            <StackPanel Orientation="Horizontal" Spacing="4">
+              <Path Data="{StaticResource IconPlus}" Width="9" Height="9" Stretch="Uniform"
+                    Stroke="{StaticResource StudioTextSecondaryBrush}" StrokeThickness="1.6" StrokeLineCap="Round" />
+              <TextBlock Text="Import" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+
+          <Button Grid.Column="1"
+                  Classes="studio-btn"
+                  Margin="6,0,0,0"
+                  Padding="8,3"
+                  Height="24"
+                  FontSize="10.5"
+                  IsVisible="{Binding IsCompsSelected}"
+                  Command="{Binding CreateCompositionCommand}"
+                  ToolTip.Tip="Create New Composition">
+            <StackPanel Orientation="Horizontal" Spacing="4">
+              <Path Data="{StaticResource IconPlus}" Width="9" Height="9" Stretch="Uniform"
+                    Stroke="{StaticResource StudioTextSecondaryBrush}" StrokeThickness="1.6" StrokeLineCap="Round" />
+              <TextBlock Text="Comp" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
         </Grid>
       </Border>
 
-      <!-- Column Header + Hierarchical Tree -->
-      <Grid Grid.Row="2" RowDefinitions="Auto,*">
-        <Border Grid.Row="0"
-                Background="{StaticResource StudioBgHeaderBrush}"
-                BorderBrush="{StaticResource StudioBorderSubtleBrush}"
-                BorderThickness="0,0,0,1"
-                Padding="10,4">
-          <Grid ColumnDefinitions="*,72">
-            <TextBlock Text="Name" FontSize="10.5" Foreground="{StaticResource StudioTextMutedBrush}" />
-            <TextBlock Grid.Column="1" Text="Type" FontSize="10.5" Foreground="{StaticResource StudioTextMutedBrush}" />
-          </Grid>
-        </Border>
+      <!-- 4. Main Content Area: Empty State / Grid View / List View / Compositions -->
+      <Grid Grid.Row="3">
+        <!-- 4A. Refined Neutral Dashed Drop-Zone Empty State (single blue primary CTA) -->
+        <Grid IsVisible="{Binding ShowEmptyMediaState}"
+              Margin="10">
+          <!-- Subtle Neutral Graphite Dashed Drop-Zone Frame -->
+          <Rectangle RadiusX="8"
+                     RadiusY="8"
+                     Fill="{StaticResource StudioBgCanvasBrush}"
+                     Stroke="#3E444D"
+                     StrokeThickness="1.2"
+                     StrokeDashArray="5,3" />
 
-        <TreeView Grid.Row="1"
-                  x:Name="ItemsTreeView"
-                  ItemsSource="{Binding Items}"
-                  SelectedItem="{Binding SelectedItem, Mode=TwoWay}"
-                  Padding="2,4">
-          <TreeView.Styles>
-            <Style Selector="TreeViewItem" x:DataType="models:ProjectItemNode">
-              <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
-            </Style>
-          </TreeView.Styles>
-          <TreeView.ItemTemplate>
-            <TreeDataTemplate x:DataType="models:ProjectItemNode"
-                              ItemsSource="{Binding Children}">
-              <Border Background="Transparent"
+          <StackPanel HorizontalAlignment="Center"
+                      VerticalAlignment="Center"
+                      Spacing="5"
+                      Margin="14,10">
+            <!-- Restrained Neutral Cloud Upload Emblem -->
+            <Border Width="38" Height="38"
+                    CornerRadius="9"
+                    Background="#252930"
+                    BorderBrush="#343940"
+                    BorderThickness="1"
+                    HorizontalAlignment="Center"
+                    Margin="0,0,0,3">
+              <Path Data="{StaticResource IconCloudUpload}"
+                    Width="20" Height="20" Stretch="Uniform"
+                    Stroke="{StaticResource StudioTextSecondaryBrush}"
+                    StrokeThickness="1.5"
+                    StrokeLineCap="Round"
+                    StrokeJoin="Round" />
+            </Border>
+
+            <TextBlock Text="{Binding EmptyStateHeading}"
+                       FontSize="13.5"
+                       FontWeight="SemiBold"
+                       Foreground="{StaticResource StudioTextPrimaryBrush}"
+                       HorizontalAlignment="Center" />
+
+            <TextBlock Text="{Binding EmptyStateInstruction}"
+                       FontSize="11"
+                       Foreground="{StaticResource StudioTextSecondaryBrush}"
+                       TextAlignment="Center"
+                       TextWrapping="Wrap"
+                       HorizontalAlignment="Center" />
+
+            <Button Classes="studio-btn-accent"
+                    Padding="14,6"
+                    CornerRadius="6"
+                    Margin="0,6,0,2"
+                    HorizontalAlignment="Center"
+                    Command="{Binding ImportMediaCommand}"
+                    ToolTip.Tip="Browse and import media files (Ctrl+I)">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <Path Data="{StaticResource IconPlus}"
+                      Width="10" Height="10" Stretch="Uniform"
+                      Stroke="#FFFFFF" StrokeThickness="1.8" StrokeLineCap="Round" />
+                <TextBlock Text="Import Media" FontSize="11.5" FontWeight="SemiBold" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+
+            <TextBlock Text="{Binding EmptyStateFormats}"
+                       FontSize="10"
+                       Foreground="{StaticResource StudioTextMutedBrush}"
+                       HorizontalAlignment="Center" />
+
+            <Button Classes="studio-btn"
+                    Content="Clear Search"
+                    Padding="10,4"
+                    Margin="0,4,0,0"
+                    HorizontalAlignment="Center"
+                    IsVisible="{Binding HasSearchQuery}"
+                    Command="{Binding ClearSearchCommand}" />
+          </StackPanel>
+        </Grid>
+
+        <!-- 4B. Media Grid View (Multi-Select Thumbnail Cards + Drag-and-Drop) -->
+        <ListBox x:Name="MediaGridList"
+                 Classes="media-grid"
+                 IsVisible="{Binding ShowMediaGrid}"
+                 ItemsSource="{Binding MediaItems}"
+                 SelectionMode="Multiple"
+                 Background="Transparent"
+                 BorderThickness="0"
+                 Padding="8,8,2,8"
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                 ScrollViewer.VerticalScrollBarVisibility="Auto"
+                 SelectionChanged="OnMediaSelectionChanged">
+          <ListBox.ItemsPanel>
+            <ItemsPanelTemplate>
+              <WrapPanel Orientation="Horizontal" />
+            </ItemsPanelTemplate>
+          </ListBox.ItemsPanel>
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="models:ProjectItemNode">
+              <Border Classes="media-card"
+                      Width="120"
+                      Background="#202025"
+                      BorderBrush="{StaticResource StudioBorderSubtleBrush}"
+                      BorderThickness="1"
+                      CornerRadius="5"
+                      ClipToBounds="True"
                       Cursor="Hand">
                 <Border.ContextMenu>
                   <ContextMenu>
+                    <MenuItem Header="Add to Active Composition"
+                              IsEnabled="{Binding CanDropToTimeline}"
+                              Command="{Binding #ProjectRoot.((vm:ProjectPanelViewModel)DataContext).AddItemToActiveCompositionCommand}"
+                              CommandParameter="{Binding}" />
+                    <Separator />
                     <MenuItem Header="Rename"
                               IsEnabled="{Binding CanRenameOrRemove}"
                               Command="{Binding #ProjectRoot.((vm:ProjectPanelViewModel)DataContext).BeginRenameItemCommand}"
                               CommandParameter="{Binding}" />
-                    <MenuItem Header="Remove from Project"
-                              IsEnabled="{Binding CanRenameOrRemove}"
-                              Command="{Binding #ProjectRoot.((vm:ProjectPanelViewModel)DataContext).RemoveProjectItemCommand}"
-                              CommandParameter="{Binding}" />
-                    <Separator />
                     <MenuItem Header="Reveal in Explorer"
                               IsEnabled="{Binding CanRevealInExplorer}"
                               Command="{Binding #ProjectRoot.((vm:ProjectPanelViewModel)DataContext).RevealInExplorerCommand}"
                               CommandParameter="{Binding}" />
+                    <Separator />
+                    <MenuItem Header="Delete from Project"
+                              IsEnabled="{Binding CanRenameOrRemove}"
+                              Command="{Binding #ProjectRoot.((vm:ProjectPanelViewModel)DataContext).RemoveProjectItemCommand}"
+                              CommandParameter="{Binding}" />
                   </ContextMenu>
                 </Border.ContextMenu>
 
-                <Grid ColumnDefinitions="Auto,*,68" Margin="0,2">
-                  <!-- Thumbnail Preview or Vector Icon -->
-                  <Border Grid.Column="0"
-                          Width="28" Height="18"
-                          CornerRadius="2"
-                          Background="#141418"
-                          IsVisible="{Binding HasThumbnail}"
-                          VerticalAlignment="Center">
-                    <Image Source="{Binding ThumbnailBitmap}" Stretch="UniformToFill" />
-                  </Border>
-                  <Path Grid.Column="0"
-                        Data="{Binding IconKey, Converter={x:Static conv:ResourceGeometryConverter.Instance}}"
-                        Width="13"
-                        Height="13"
-                        Stretch="Uniform"
-                        IsVisible="{Binding !HasThumbnail}"
-                        Stroke="{StaticResource StudioTextSecondaryBrush}"
-                        StrokeThickness="1.35"
-                        StrokeLineCap="Round"
-                        StrokeJoin="Round"
-                        VerticalAlignment="Center"
-                        Margin="2,0,4,0" />
+                <StackPanel>
+                  <!-- 16:9 Thumbnail Area -->
+                  <Grid Height="68" Background="{StaticResource StudioBgInputBrush}">
+                    <Image Source="{Binding ThumbnailBitmap}"
+                           Stretch="UniformToFill"
+                           IsVisible="{Binding HasThumbnail}" />
 
-                  <StackPanel Grid.Column="1" Margin="6,0,6,0" VerticalAlignment="Center">
+                    <!-- Audio Visual Tile -->
+                    <StackPanel IsVisible="{Binding IsAudio}"
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Center"
+                                Spacing="3">
+                      <Path Data="{StaticResource IconWaveform}"
+                            Width="28" Height="20" Stretch="Uniform"
+                            Stroke="{StaticResource StudioTextSecondaryBrush}"
+                            StrokeThickness="1.8"
+                            StrokeLineCap="Round" />
+                    </StackPanel>
+
+                    <!-- Non-Audio Fallback Vector Icon when no thumbnail -->
+                    <Path Data="{Binding IconKey, Converter={x:Static conv:ResourceGeometryConverter.Instance}}"
+                          Width="20" Height="20" Stretch="Uniform"
+                          Stroke="{StaticResource StudioTextMutedBrush}"
+                          StrokeThickness="1.35"
+                          StrokeLineCap="Round"
+                          HorizontalAlignment="Center"
+                          VerticalAlignment="Center"
+                          Opacity="0.8">
+                      <Path.IsVisible>
+                        <MultiBinding Converter="{x:Static BoolConverters.And}">
+                          <Binding Path="!HasThumbnail" />
+                          <Binding Path="!IsAudio" />
+                        </MultiBinding>
+                      </Path.IsVisible>
+                    </Path>
+
+                    <!-- Top-Left Format Pill -->
+                    <Border HorizontalAlignment="Left"
+                            VerticalAlignment="Top"
+                            Margin="5"
+                            Background="#CC121216"
+                            BorderBrush="#33FFFFFF"
+                            BorderThickness="1"
+                            CornerRadius="3"
+                            Padding="4,1">
+                      <TextBlock Text="{Binding ShortTypeBadge}"
+                                 FontSize="8.5"
+                                 FontWeight="SemiBold"
+                                 Foreground="{StaticResource StudioTextPrimaryBrush}" />
+                    </Border>
+
+                    <!-- Missing Media Badge -->
+                    <Border HorizontalAlignment="Right"
+                            VerticalAlignment="Top"
+                            Margin="5"
+                            IsVisible="{Binding IsMissing}"
+                            Background="#DD3B181A"
+                            CornerRadius="3"
+                            Padding="4,1">
+                      <TextBlock Text="MISSING" FontSize="8" FontWeight="Bold" Foreground="{StaticResource StudioDangerBrush}" />
+                    </Border>
+
+                    <!-- Bottom-Right Quick Add (+) Button -->
+                    <Button HorizontalAlignment="Right"
+                            VerticalAlignment="Bottom"
+                            Margin="4"
+                            Classes="icon-btn"
+                            Width="20" Height="20"
+                            Background="#CC1B1B20"
+                            BorderBrush="#40FFFFFF"
+                            IsEnabled="{Binding CanDropToTimeline}"
+                            Command="{Binding #ProjectRoot.((vm:ProjectPanelViewModel)DataContext).AddItemToActiveCompositionCommand}"
+                            CommandParameter="{Binding}"
+                            ToolTip.Tip="Add to Timeline &amp; Composition">
+                      <Path Data="{StaticResource IconPlus}" Width="9" Height="9" Stretch="Uniform"
+                            Stroke="#FFFFFF" StrokeThickness="1.7" StrokeLineCap="Round" />
+                    </Button>
+                  </Grid>
+
+                  <!-- Filename & Metadata Footer -->
+                  <StackPanel Margin="6,5,6,6" Spacing="2">
                     <TextBlock Text="{Binding Name}"
-                               FontSize="11.5"
+                               FontSize="10.5"
+                               FontWeight="Medium"
+                               Foreground="{StaticResource StudioTextPrimaryBrush}"
+                               TextTrimming="CharacterEllipsis"
+                               IsVisible="{Binding !IsRenaming}"
+                               ToolTip.Tip="{Binding Name}" />
+                    <TextBox Classes="studio-input"
+                             Height="20" MinHeight="20"
+                             Padding="3,1" FontSize="10.5"
+                             Text="{Binding EditableName, Mode=TwoWay}"
+                             IsVisible="{Binding IsRenaming}"
+                             PropertyChanged="OnRenameBoxPropertyChanged"
+                             KeyDown="OnRenameBoxKeyDown"
+                             LostFocus="OnRenameBoxLostFocus" />
+                    <TextBlock Text="{Binding Details}"
+                               FontSize="9"
+                               Foreground="{StaticResource StudioTextMutedBrush}"
+                               TextTrimming="CharacterEllipsis" />
+                  </StackPanel>
+                </StackPanel>
+              </Border>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+
+        <!-- 4C. Media List View (Multi-Select Compact Rows + Drag-and-Drop) -->
+        <ListBox x:Name="MediaListView"
+                 Classes="studio-list"
+                 IsVisible="{Binding ShowMediaList}"
+                 ItemsSource="{Binding MediaItems}"
+                 SelectionMode="Multiple"
+                 Background="Transparent"
+                 BorderThickness="0"
+                 Padding="4"
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                 SelectionChanged="OnMediaSelectionChanged">
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="models:ProjectItemNode">
+              <Border Padding="6,5"
+                      BorderBrush="{StaticResource StudioBorderSubtleBrush}"
+                      BorderThickness="0,0,0,1"
+                      Background="Transparent"
+                      Cursor="Hand">
+                <Border.ContextMenu>
+                  <ContextMenu>
+                    <MenuItem Header="Add to Active Composition"
+                              IsEnabled="{Binding CanDropToTimeline}"
+                              Command="{Binding #ProjectRoot.((vm:ProjectPanelViewModel)DataContext).AddItemToActiveCompositionCommand}"
+                              CommandParameter="{Binding}" />
+                    <Separator />
+                    <MenuItem Header="Rename"
+                              IsEnabled="{Binding CanRenameOrRemove}"
+                              Command="{Binding #ProjectRoot.((vm:ProjectPanelViewModel)DataContext).BeginRenameItemCommand}"
+                              CommandParameter="{Binding}" />
+                    <MenuItem Header="Reveal in Explorer"
+                              IsEnabled="{Binding CanRevealInExplorer}"
+                              Command="{Binding #ProjectRoot.((vm:ProjectPanelViewModel)DataContext).RevealInExplorerCommand}"
+                              CommandParameter="{Binding}" />
+                    <Separator />
+                    <MenuItem Header="Delete from Project"
+                              IsEnabled="{Binding CanRenameOrRemove}"
+                              Command="{Binding #ProjectRoot.((vm:ProjectPanelViewModel)DataContext).RemoveProjectItemCommand}"
+                              CommandParameter="{Binding}" />
+                  </ContextMenu>
+                </Border.ContextMenu>
+
+                <Grid ColumnDefinitions="42,*,Auto,Auto">
+                  <!-- Compact Thumbnail or Icon Well -->
+                  <Border Width="38" Height="24"
+                          CornerRadius="3"
+                          Background="{StaticResource StudioBgInputBrush}"
+                          BorderBrush="{StaticResource StudioBorderSubtleBrush}"
+                          BorderThickness="1"
+                          ClipToBounds="True"
+                          VerticalAlignment="Center">
+                    <Grid>
+                      <Image Source="{Binding ThumbnailBitmap}" Stretch="UniformToFill" IsVisible="{Binding HasThumbnail}" />
+                      <Path Data="{StaticResource IconWaveform}" Width="16" Height="12" Stretch="Uniform"
+                            Stroke="{StaticResource StudioTextSecondaryBrush}" StrokeThickness="1.5" StrokeLineCap="Round"
+                            IsVisible="{Binding IsAudio}" />
+                      <Path Data="{Binding IconKey, Converter={x:Static conv:ResourceGeometryConverter.Instance}}"
+                            Width="12" Height="12" Stretch="Uniform"
+                            Stroke="{StaticResource StudioTextSecondaryBrush}" StrokeThickness="1.35">
+                        <Path.IsVisible>
+                          <MultiBinding Converter="{x:Static BoolConverters.And}">
+                            <Binding Path="!HasThumbnail" />
+                            <Binding Path="!IsAudio" />
+                          </MultiBinding>
+                        </Path.IsVisible>
+                      </Path>
+                    </Grid>
+                  </Border>
+
+                  <!-- Name + Metadata -->
+                  <StackPanel Grid.Column="1" Margin="6,0" VerticalAlignment="Center" Spacing="1">
+                    <TextBlock Text="{Binding Name}"
+                               FontSize="11"
+                               FontWeight="Medium"
                                Foreground="{StaticResource StudioTextPrimaryBrush}"
                                TextTrimming="CharacterEllipsis"
                                IsVisible="{Binding !IsRenaming}" />
@@ -147,47 +564,261 @@
                              PropertyChanged="OnRenameBoxPropertyChanged"
                              KeyDown="OnRenameBoxKeyDown"
                              LostFocus="OnRenameBoxLostFocus" />
-                    <StackPanel Orientation="Horizontal" Spacing="4">
-                      <Border IsVisible="{Binding IsMissing}"
-                              Background="#3B181A"
-                              CornerRadius="2"
-                              Padding="4,0">
-                        <TextBlock Text="MISSING" FontSize="9" FontWeight="Bold" Foreground="#F87171" />
+                    <Grid ColumnDefinitions="Auto,*">
+                      <Border Grid.Column="0" IsVisible="{Binding IsMissing}" Background="{StaticResource StudioDangerSoftBrush}" CornerRadius="2" Padding="3,0" Margin="0,0,4,0">
+                        <TextBlock Text="MISSING" FontSize="8" FontWeight="Bold" Foreground="{StaticResource StudioDangerBrush}" />
                       </Border>
-                      <TextBlock Text="{Binding Details}"
-                                 FontSize="10"
-                                 Foreground="{StaticResource StudioTextMutedBrush}"
-                                 TextTrimming="CharacterEllipsis" />
-                    </StackPanel>
+                      <TextBlock Grid.Column="1" Text="{Binding Details}" FontSize="9.5" Foreground="{StaticResource StudioTextMutedBrush}" TextTrimming="CharacterEllipsis" />
+                    </Grid>
                   </StackPanel>
 
-                  <TextBlock Grid.Column="2"
-                             Text="{Binding ItemType}"
-                             FontSize="10.5"
-                             Foreground="{StaticResource StudioTextSecondaryBrush}"
-                             VerticalAlignment="Center" />
+                  <Border Grid.Column="2"
+                          Background="{StaticResource StudioBgHeaderBrush}"
+                          BorderBrush="{StaticResource StudioBorderSubtleBrush}"
+                          BorderThickness="1"
+                          CornerRadius="3"
+                          Padding="5,1"
+                          Margin="4,0"
+                          VerticalAlignment="Center">
+                    <TextBlock Text="{Binding ShortTypeBadge}" FontSize="8.5" Foreground="{StaticResource StudioTextSecondaryBrush}" />
+                  </Border>
+
+                  <Button Grid.Column="3"
+                          Classes="icon-btn"
+                          Width="20" Height="20"
+                          IsEnabled="{Binding CanDropToTimeline}"
+                          Command="{Binding #ProjectRoot.((vm:ProjectPanelViewModel)DataContext).AddItemToActiveCompositionCommand}"
+                          CommandParameter="{Binding}"
+                          ToolTip.Tip="Add to Active Composition">
+                    <Path Data="{StaticResource IconPlus}" Width="9" Height="9" Stretch="Uniform"
+                          Stroke="{StaticResource StudioTextSecondaryBrush}" StrokeThickness="1.6" StrokeLineCap="Round" />
+                  </Button>
                 </Grid>
               </Border>
-            </TreeDataTemplate>
-          </TreeView.ItemTemplate>
-        </TreeView>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+
+        <!-- 4D. Dedicated Compositions & Studio Objects Section (Clearly Separated from Media) -->
+        <ScrollViewer IsVisible="{Binding IsCompsSelected}"
+                      VerticalScrollBarVisibility="Auto">
+          <StackPanel Margin="8" Spacing="10">
+            <!-- Compositions -->
+            <StackPanel Spacing="6">
+              <TextBlock Text="COMPOSITIONS" Classes="section-heading" />
+              <ItemsControl ItemsSource="{Binding CompositionItems}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="models:ProjectItemNode">
+                    <Border Classes="comp-card"
+                            Classes.active-comp="{Binding IsActiveComposition}"
+                            Margin="0,0,0,5"
+                            PointerPressed="OnCompositionCardPointerPressed">
+                      <Border.ContextMenu>
+                        <ContextMenu>
+                          <MenuItem Header="Rename Composition"
+                                    Command="{Binding #ProjectRoot.((vm:ProjectPanelViewModel)DataContext).BeginRenameItemCommand}"
+                                    CommandParameter="{Binding}" />
+                          <MenuItem Header="Delete Composition"
+                                    Command="{Binding #ProjectRoot.((vm:ProjectPanelViewModel)DataContext).RemoveProjectItemCommand}"
+                                    CommandParameter="{Binding}" />
+                        </ContextMenu>
+                      </Border.ContextMenu>
+                      <Grid ColumnDefinitions="Auto,*,Auto">
+                        <Path Data="{StaticResource IconComposition}" Width="14" Height="14" Stretch="Uniform"
+                              Stroke="{StaticResource StudioTextSecondaryBrush}" StrokeThickness="1.35"
+                              VerticalAlignment="Center" Margin="0,0,8,0" />
+                        <StackPanel Grid.Column="1" Spacing="1">
+                          <TextBlock Text="{Binding Name}" FontSize="11.5" FontWeight="SemiBold"
+                                     Foreground="{StaticResource StudioTextPrimaryBrush}"
+                                     TextTrimming="CharacterEllipsis"
+                                     IsVisible="{Binding !IsRenaming}" />
+                          <TextBox Classes="studio-input" Height="20" MinHeight="20" Padding="4,1" FontSize="11"
+                                   Text="{Binding EditableName, Mode=TwoWay}"
+                                   IsVisible="{Binding IsRenaming}"
+                                   PropertyChanged="OnRenameBoxPropertyChanged"
+                                   KeyDown="OnRenameBoxKeyDown"
+                                   LostFocus="OnRenameBoxLostFocus" />
+                          <TextBlock Text="{Binding Details}" FontSize="9.5"
+                                     Foreground="{StaticResource StudioTextMutedBrush}"
+                                     TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                        <Border Grid.Column="2"
+                                IsVisible="{Binding IsActiveComposition}"
+                                Background="{StaticResource StudioBgControlBrush}"
+                                BorderBrush="{StaticResource StudioBorderBrush}"
+                                BorderThickness="1"
+                                CornerRadius="3"
+                                Padding="5,1"
+                                VerticalAlignment="Center"
+                                Margin="6,0,0,0">
+                          <StackPanel Orientation="Horizontal" Spacing="4">
+                            <Border Width="5" Height="5" CornerRadius="3" Background="{StaticResource StudioAccentBrush}" VerticalAlignment="Center" />
+                            <TextBlock Text="ACTIVE" FontSize="8" FontWeight="SemiBold" Foreground="{StaticResource StudioTextPrimaryBrush}" />
+                          </StackPanel>
+                        </Border>
+                      </Grid>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+
+            <Border Height="1" Background="{StaticResource StudioBorderSubtleBrush}" />
+
+            <!-- Generated Studio Objects (Solids / Text / Shapes - Draggable to Viewer & Timeline) -->
+            <StackPanel Spacing="6">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="STUDIO OBJECTS" Classes="section-heading" />
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="2">
+                  <Button Classes="icon-btn" Width="20" Height="20" ToolTip.Tip="New Solid"
+                          Command="{Binding AddProjectAssetCommand}" CommandParameter="{x:Static domain:ProjectItemKind.Solid}">
+                    <Path Data="{StaticResource IconSolid}" Width="10" Height="10" Stretch="Uniform" Stroke="{StaticResource StudioTextSecondaryBrush}" StrokeThickness="1.35" />
+                  </Button>
+                  <Button Classes="icon-btn" Width="20" Height="20" ToolTip.Tip="New Text"
+                          Command="{Binding AddProjectAssetCommand}" CommandParameter="{x:Static domain:ProjectItemKind.Text}">
+                    <Path Data="{StaticResource IconTypeTool}" Width="10" Height="10" Stretch="Uniform" Stroke="{StaticResource StudioTextSecondaryBrush}" StrokeThickness="1.35" StrokeLineCap="Round" />
+                  </Button>
+                  <Button Classes="icon-btn" Width="20" Height="20" ToolTip.Tip="New Shape"
+                          Command="{Binding AddProjectAssetCommand}" CommandParameter="{x:Static domain:ProjectItemKind.Shape}">
+                    <Path Data="{StaticResource IconShapeTool}" Width="10" Height="10" Stretch="Uniform" Stroke="{StaticResource StudioTextSecondaryBrush}" StrokeThickness="1.35" />
+                  </Button>
+                </StackPanel>
+              </Grid>
+
+              <ListBox x:Name="GeneratedAssetsList"
+                       Classes="studio-list"
+                       ItemsSource="{Binding GeneratedAssetItems}"
+                       SelectedItem="{Binding SelectedItem, Mode=TwoWay}"
+                       Background="Transparent"
+                       BorderThickness="0"
+                       Padding="0"
+                       ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                <ListBox.ItemTemplate>
+                  <DataTemplate x:DataType="models:ProjectItemNode">
+                    <Border Padding="6,5"
+                            BorderBrush="{StaticResource StudioBorderSubtleBrush}"
+                            BorderThickness="0,0,0,1"
+                            Background="Transparent"
+                            Cursor="Hand">
+                      <Border.ContextMenu>
+                        <ContextMenu>
+                          <MenuItem Header="Add to Active Composition"
+                                    Command="{Binding #ProjectRoot.((vm:ProjectPanelViewModel)DataContext).AddItemToActiveCompositionCommand}"
+                                    CommandParameter="{Binding}" />
+                          <MenuItem Header="Rename"
+                                    Command="{Binding #ProjectRoot.((vm:ProjectPanelViewModel)DataContext).BeginRenameItemCommand}"
+                                    CommandParameter="{Binding}" />
+                          <MenuItem Header="Delete"
+                                    Command="{Binding #ProjectRoot.((vm:ProjectPanelViewModel)DataContext).RemoveProjectItemCommand}"
+                                    CommandParameter="{Binding}" />
+                        </ContextMenu>
+                      </Border.ContextMenu>
+                      <Grid ColumnDefinitions="Auto,*,Auto">
+                        <Path Data="{Binding IconKey, Converter={x:Static conv:ResourceGeometryConverter.Instance}}"
+                              Width="12" Height="12" Stretch="Uniform"
+                              Stroke="{StaticResource StudioTextSecondaryBrush}" StrokeThickness="1.35"
+                              VerticalAlignment="Center" Margin="0,0,8,0" />
+                        <StackPanel Grid.Column="1" Spacing="1">
+                          <TextBlock Text="{Binding Name}" FontSize="11" Foreground="{StaticResource StudioTextPrimaryBrush}" TextTrimming="CharacterEllipsis" IsVisible="{Binding !IsRenaming}" />
+                          <TextBox Classes="studio-input" Height="20" MinHeight="20" Padding="4,1" FontSize="11"
+                                   Text="{Binding EditableName, Mode=TwoWay}" IsVisible="{Binding IsRenaming}"
+                                   PropertyChanged="OnRenameBoxPropertyChanged" KeyDown="OnRenameBoxKeyDown" LostFocus="OnRenameBoxLostFocus" />
+                          <TextBlock Text="{Binding Details}" FontSize="9.5" Foreground="{StaticResource StudioTextMutedBrush}" TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                        <Border Grid.Column="2" Background="{StaticResource StudioBgHeaderBrush}" BorderBrush="{StaticResource StudioBorderSubtleBrush}" BorderThickness="1" CornerRadius="2" Padding="4,1" VerticalAlignment="Center" Margin="6,0,0,0">
+                          <TextBlock Text="{Binding ShortTypeBadge}" FontSize="8.5" Foreground="{StaticResource StudioTextSecondaryBrush}" />
+                        </Border>
+                      </Grid>
+                    </Border>
+                  </DataTemplate>
+                </ListBox.ItemTemplate>
+              </ListBox>
+            </StackPanel>
+          </StackPanel>
+        </ScrollViewer>
+
+        <!-- 4E. Active File Drag-Over Highlight Overlay -->
+        <Grid x:Name="FileDropOverlay"
+              IsVisible="False"
+              IsHitTestVisible="False"
+              Margin="8">
+          <Rectangle RadiusX="8"
+                     RadiusY="8"
+                     Fill="#263B82F6"
+                     Stroke="{StaticResource StudioAccentHoverBrush}"
+                     StrokeThickness="2"
+                     StrokeDashArray="6,3" />
+          <Border HorizontalAlignment="Center"
+                  VerticalAlignment="Center"
+                  Background="#EE141417"
+                  BorderBrush="{StaticResource StudioAccentBorderBrush}"
+                  BorderThickness="1"
+                  CornerRadius="6"
+                  Padding="14,8">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Path Data="{StaticResource IconCloudUpload}" Width="16" Height="16" Stretch="Uniform"
+                    Stroke="{StaticResource StudioAccentHoverBrush}" StrokeThickness="1.5" StrokeLineCap="Round" />
+              <TextBlock Text="Drop files to import media"
+                         FontSize="11.5"
+                         FontWeight="Medium"
+                         Foreground="{StaticResource StudioTextPrimaryBrush}"
+                         VerticalAlignment="Center" />
+            </StackPanel>
+          </Border>
+        </Grid>
       </Grid>
 
-      <!-- Footer & Import Progress -->
-      <Border Grid.Row="3"
+      <!-- 5. Bottom Footer: Selection Actions, Import Progress & Grid/List View Toggle -->
+      <Border Grid.Row="4"
               Background="{StaticResource StudioBgHeaderBrush}"
               BorderBrush="{StaticResource StudioBorderSubtleBrush}"
               BorderThickness="0,1,0,0"
-              Padding="10,4">
+              Padding="8,4">
         <StackPanel Spacing="4">
-          <StackPanel IsVisible="{Binding IsImporting}" Spacing="2">
-            <TextBlock Text="{Binding ImportStatusText}" FontSize="10" Foreground="{StaticResource StudioAccentHoverBrush}" />
+          <!-- Import Progress -->
+          <StackPanel IsVisible="{Binding IsImporting}" Spacing="3">
+            <TextBlock Text="{Binding ImportStatusText}" FontSize="10" Foreground="{StaticResource StudioTextSecondaryBrush}" TextTrimming="CharacterEllipsis" />
             <ProgressBar Minimum="0" Maximum="100" Value="{Binding ImportProgressPercent}" Height="4" />
           </StackPanel>
-          <TextBlock IsVisible="{Binding !IsImporting}"
-                     Text="{Binding TotalItemCount, StringFormat='{}{0} items (drop files here to import)'}"
-                     FontSize="10.5"
-                     Foreground="{StaticResource StudioTextMutedBrush}" />
+
+          <!-- Normal Footer Row (matching reference bottom Media + Grid/List controls) -->
+          <Grid IsVisible="{Binding !IsImporting}" ColumnDefinitions="Auto,*,Auto">
+            <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+              <TextBlock Text="{Binding SelectionSummaryLabel}"
+                         FontSize="10.5"
+                         Foreground="{StaticResource StudioTextSecondaryBrush}"
+                         VerticalAlignment="Center" />
+              <Button Classes="icon-btn"
+                      Width="20" Height="20"
+                      IsVisible="{Binding HasSelection}"
+                      Command="{Binding RemoveSelectedItemsCommand}"
+                      ToolTip.Tip="Delete Selected Item(s) from Project">
+                <Path Data="{StaticResource IconTrash}" Width="10.5" Height="10.5" Stretch="Uniform"
+                      Stroke="{StaticResource StudioTextSecondaryBrush}" StrokeThickness="1.35" StrokeLineCap="Round" />
+              </Button>
+            </StackPanel>
+
+            <!-- Grid / List View Mode Switcher -->
+            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center"
+                        IsVisible="{Binding IsMediaCategorySelected}">
+              <ToggleButton Classes="tool-btn"
+                            Width="22" Height="22"
+                            IsChecked="{Binding IsGridView, Mode=OneWay}"
+                            Command="{Binding SetGridViewCommand}"
+                            ToolTip.Tip="Grid View (Thumbnails)">
+                <Path Data="{StaticResource IconGridView}" Width="11" Height="11" Stretch="Uniform"
+                      Stroke="{StaticResource StudioTextSecondaryBrush}" StrokeThickness="1.35" StrokeJoin="Round" />
+              </ToggleButton>
+              <ToggleButton Classes="tool-btn"
+                            Width="22" Height="22"
+                            IsChecked="{Binding IsListView, Mode=OneWay}"
+                            Command="{Binding SetListViewCommand}"
+                            ToolTip.Tip="List View (Details)">
+                <Path Data="{StaticResource IconListView}" Width="11" Height="11" Stretch="Uniform"
+                      Stroke="{StaticResource StudioTextSecondaryBrush}" StrokeThickness="1.35" StrokeLineCap="Round" />
+              </ToggleButton>
+            </StackPanel>
+          </Grid>
         </StackPanel>
       </Border>
     </Grid>

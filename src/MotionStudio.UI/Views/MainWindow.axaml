@@ -9,11 +9,37 @@
         x:DataType="vm:MainWindowViewModel"
         x:Name="RootWindow"
         Title="{Binding Title}"
-        Width="1440"
-        Height="860"
+        Width="1480"
+        Height="880"
         MinWidth="1024"
         MinHeight="640"
         WindowStartupLocation="CenterScreen">
+  <Window.Styles>
+    <!-- Narrow Vertical Tool Rail Button -->
+    <Style Selector="Button.rail-btn">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="{StaticResource StudioTextSecondaryBrush}" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="CornerRadius" Value="4" />
+      <Setter Property="Padding" Value="0,6" />
+      <Setter Property="Width" Value="40" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Button.rail-btn:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource StudioBgControlBrush}" />
+      <Setter Property="Foreground" Value="{StaticResource StudioTextPrimaryBrush}" />
+    </Style>
+    <Style Selector="Button.rail-btn.active /template/ ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource StudioToggleCheckedBgBrush}" />
+      <Setter Property="Foreground" Value="{StaticResource StudioTextPrimaryBrush}" />
+    </Style>
+    <Style Selector="Button.rail-btn.active">
+      <Setter Property="Foreground" Value="{StaticResource StudioTextPrimaryBrush}" />
+    </Style>
+  </Window.Styles>
+
   <Window.KeyBindings>
     <KeyBinding Gesture="Ctrl+N" Command="{Binding NewProjectCommand}" />
     <KeyBinding Gesture="Ctrl+O" Command="{Binding OpenProjectCommand}" />
@@ -24,111 +50,172 @@
     <KeyBinding Gesture="Ctrl+Y" Command="{Binding RedoCommand}" />
     <KeyBinding Gesture="Ctrl+K" Command="{Binding EditCompositionSettingsCommand}" />
     <KeyBinding Gesture="Ctrl+D" Command="{Binding DuplicateLayerCommand}" />
+    <KeyBinding Gesture="F11" Command="{Binding ToggleFullScreenPreviewCommand}" />
   </Window.KeyBindings>
 
   <Grid RowDefinitions="Auto,Auto,*,Auto">
-    <!-- 1. Top Menu Bar -->
+    <!-- 1. Top Application Menu Bar -->
     <Border Grid.Row="0"
             Background="{StaticResource StudioBgHeaderBrush}"
             BorderBrush="{StaticResource StudioBorderSubtleBrush}"
-            BorderThickness="0,0,0,1">
-      <Menu Classes="studio-menu">
-        <MenuItem Header="_File">
-          <MenuItem Header="New Project" InputGesture="Ctrl+N" Command="{Binding NewProjectCommand}" />
-          <MenuItem Header="Open Project..." InputGesture="Ctrl+O" Command="{Binding OpenProjectCommand}" />
-          <Separator />
-          <MenuItem Header="Save" InputGesture="Ctrl+S" Command="{Binding SaveProjectCommand}" />
-          <MenuItem Header="Save As..." InputGesture="Ctrl+Shift+S" Command="{Binding SaveProjectAsCommand}" />
-          <Separator />
-          <MenuItem Header="Import Media..." InputGesture="Ctrl+I" Command="{Binding ImportMediaCommand}" />
-          <MenuItem Header="Export Queue..." InputGesture="Ctrl+M" Command="{Binding ExecuteMenuActionCommand}" CommandParameter="File &gt; Export Queue" />
-        </MenuItem>
+            BorderThickness="0,0,0,1"
+            Padding="8,0">
+      <Grid ColumnDefinitions="Auto,*,Auto">
+        <!-- Brand Mark + Menu -->
+        <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+          <Border Width="20" Height="20"
+                  CornerRadius="4"
+                  Background="{StaticResource StudioBgControlBrush}"
+                  BorderBrush="{StaticResource StudioBorderBrush}"
+                  BorderThickness="1"
+                  ToolTip.Tip="Motion Studio">
+            <Path Data="{StaticResource IconMotionMark}"
+                  Width="11" Height="11" Stretch="Uniform"
+                  Stroke="{StaticResource StudioTextPrimaryBrush}"
+                  StrokeThickness="1.6"
+                  StrokeLineCap="Round"
+                  StrokeJoin="Round" />
+          </Border>
 
-        <MenuItem Header="_Edit">
-          <MenuItem Header="Undo" InputGesture="Ctrl+Z" Command="{Binding UndoCommand}" />
-          <MenuItem Header="Redo" InputGesture="Ctrl+Y" Command="{Binding RedoCommand}" />
-          <Separator />
-          <MenuItem Header="Duplicate Layer" InputGesture="Ctrl+D" Command="{Binding DuplicateLayerCommand}" />
-          <MenuItem Header="Delete Layer" Command="{Binding DeleteLayerCommand}" />
-          <Separator />
-          <MenuItem Header="Preferences..." Command="{Binding ExecuteMenuActionCommand}" CommandParameter="Edit &gt; Preferences" />
-        </MenuItem>
+          <Menu Classes="studio-menu">
+            <MenuItem Header="_File">
+              <MenuItem Header="New Project" InputGesture="Ctrl+N" Command="{Binding NewProjectCommand}" />
+              <MenuItem Header="Open Project..." InputGesture="Ctrl+O" Command="{Binding OpenProjectCommand}" />
+              <Separator />
+              <MenuItem Header="Save" InputGesture="Ctrl+S" Command="{Binding SaveProjectCommand}" />
+              <MenuItem Header="Save As..." InputGesture="Ctrl+Shift+S" Command="{Binding SaveProjectAsCommand}" />
+              <Separator />
+              <MenuItem Header="Import Media..." InputGesture="Ctrl+I" Command="{Binding ImportMediaCommand}" />
+              <MenuItem Header="Export Queue..." InputGesture="Ctrl+M" Command="{Binding ExecuteMenuActionCommand}" CommandParameter="File &gt; Export Queue" />
+            </MenuItem>
 
-        <MenuItem Header="_Composition">
-          <MenuItem Header="New Composition..." Command="{Binding NewCompositionCommand}" />
-          <MenuItem Header="Composition Settings..." InputGesture="Ctrl+K" Command="{Binding EditCompositionSettingsCommand}" />
-          <MenuItem Header="Delete Active Composition" Command="{Binding DeleteActiveCompositionCommand}" />
-          <Separator />
-          <MenuItem Header="Add to Render Queue" Command="{Binding ExecuteMenuActionCommand}" CommandParameter="Composition &gt; Add to Render Queue" />
-        </MenuItem>
+            <MenuItem Header="_Edit">
+              <MenuItem Header="Undo" InputGesture="Ctrl+Z" Command="{Binding UndoCommand}" />
+              <MenuItem Header="Redo" InputGesture="Ctrl+Y" Command="{Binding RedoCommand}" />
+              <Separator />
+              <MenuItem Header="Duplicate Layer" InputGesture="Ctrl+D" Command="{Binding DuplicateLayerCommand}" />
+              <MenuItem Header="Delete Layer" InputGesture="Delete" Command="{Binding DeleteLayerCommand}" />
+              <Separator />
+              <MenuItem Header="Preferences..." Command="{Binding ExecuteMenuActionCommand}" CommandParameter="Edit &gt; Preferences" />
+            </MenuItem>
 
-        <MenuItem Header="_Layer">
-          <MenuItem Header="New Text Layer" Command="{Binding AddLayerCommand}" CommandParameter="{x:Static domain:LayerType.Text}" />
-          <MenuItem Header="New Shape Layer" Command="{Binding AddLayerCommand}" CommandParameter="{x:Static domain:LayerType.Shape}" />
-          <MenuItem Header="New Solid Layer" Command="{Binding AddLayerCommand}" CommandParameter="{x:Static domain:LayerType.Solid}" />
-          <MenuItem Header="New Image Layer" Command="{Binding AddLayerCommand}" CommandParameter="{x:Static domain:LayerType.Image}" />
-          <MenuItem Header="New Video Layer" Command="{Binding AddLayerCommand}" CommandParameter="{x:Static domain:LayerType.Video}" />
-          <MenuItem Header="New Audio Layer" Command="{Binding AddLayerCommand}" CommandParameter="{x:Static domain:LayerType.Audio}" />
-          <Separator />
-          <MenuItem Header="Duplicate Selected Layer" InputGesture="Ctrl+D" Command="{Binding DuplicateLayerCommand}" />
-          <MenuItem Header="Delete Selected Layer" Command="{Binding DeleteLayerCommand}" />
-        </MenuItem>
+            <MenuItem Header="_Composition">
+              <MenuItem Header="New Composition..." Command="{Binding NewCompositionCommand}" />
+              <MenuItem Header="Composition Settings..." InputGesture="Ctrl+K" Command="{Binding EditCompositionSettingsCommand}" />
+              <MenuItem Header="Delete Active Composition" Command="{Binding DeleteActiveCompositionCommand}" />
+              <Separator />
+              <MenuItem Header="Add to Render Queue" Command="{Binding ExecuteMenuActionCommand}" CommandParameter="Composition &gt; Add to Render Queue" />
+            </MenuItem>
 
-        <MenuItem Header="E_ffects">
-          <MenuItem Header="Blur &amp; Sharpen" Command="{Binding ExecuteMenuActionCommand}" CommandParameter="Effects &gt; Blur &amp; Sharpen" />
-          <MenuItem Header="Color Correction" Command="{Binding ExecuteMenuActionCommand}" CommandParameter="Effects &gt; Color Correction" />
-          <MenuItem Header="Distort" Command="{Binding ExecuteMenuActionCommand}" CommandParameter="Effects &gt; Distort" />
-          <MenuItem Header="Generate" Command="{Binding ExecuteMenuActionCommand}" CommandParameter="Effects &gt; Generate" />
-          <MenuItem Header="Stylize" Command="{Binding ExecuteMenuActionCommand}" CommandParameter="Effects &gt; Stylize" />
-        </MenuItem>
+            <MenuItem Header="_Layer">
+              <MenuItem Header="New Text Layer" Command="{Binding AddLayerCommand}" CommandParameter="{x:Static domain:LayerType.Text}" />
+              <MenuItem Header="New Shape Layer" Command="{Binding AddLayerCommand}" CommandParameter="{x:Static domain:LayerType.Shape}" />
+              <MenuItem Header="New Solid Layer" Command="{Binding AddLayerCommand}" CommandParameter="{x:Static domain:LayerType.Solid}" />
+              <MenuItem Header="New Image Layer" Command="{Binding AddLayerCommand}" CommandParameter="{x:Static domain:LayerType.Image}" />
+              <MenuItem Header="New Video Layer" Command="{Binding AddLayerCommand}" CommandParameter="{x:Static domain:LayerType.Video}" />
+              <MenuItem Header="New Audio Layer" Command="{Binding AddLayerCommand}" CommandParameter="{x:Static domain:LayerType.Audio}" />
+              <Separator />
+              <MenuItem Header="Duplicate Selected Layer" InputGesture="Ctrl+D" Command="{Binding DuplicateLayerCommand}" />
+              <MenuItem Header="Delete Selected Layer" InputGesture="Delete" Command="{Binding DeleteLayerCommand}" />
+            </MenuItem>
 
-        <MenuItem Header="_View">
-          <MenuItem Header="Zoom In" Command="{Binding CompositionViewer.ZoomInCommand}" />
-          <MenuItem Header="Zoom Out" Command="{Binding CompositionViewer.ZoomOutCommand}" />
-          <MenuItem Header="Reset Viewport" Command="{Binding CompositionViewer.ResetViewportCommand}" />
-          <Separator />
-          <MenuItem Header="Toggle Transparency Grid" Command="{Binding ExecuteMenuActionCommand}" CommandParameter="View &gt; Toggle Transparency Grid" />
-        </MenuItem>
+            <MenuItem Header="E_ffects">
+              <MenuItem Header="Browse All Effects" Command="{Binding OpenEffectsCategoryCommand}" CommandParameter="" />
+              <Separator />
+              <MenuItem Header="Blur &amp; Sharpen" Command="{Binding OpenEffectsCategoryCommand}" CommandParameter="Blur" />
+              <MenuItem Header="Color Correction" Command="{Binding OpenEffectsCategoryCommand}" CommandParameter="Color" />
+              <MenuItem Header="Distort" Command="{Binding OpenEffectsCategoryCommand}" CommandParameter="Distort" />
+              <MenuItem Header="Generate" Command="{Binding OpenEffectsCategoryCommand}" CommandParameter="Generate" />
+              <MenuItem Header="Stylize" Command="{Binding OpenEffectsCategoryCommand}" CommandParameter="Stylize" />
+            </MenuItem>
 
-        <MenuItem Header="_Window">
-          <MenuItem Header="Project Panel" ToggleType="CheckBox" IsChecked="{Binding IsProjectPanelVisible}" />
-          <MenuItem Header="Properties Panel" ToggleType="CheckBox" IsChecked="{Binding IsPropertiesPanelVisible}" />
-          <MenuItem Header="Effects &amp; Presets Panel" ToggleType="CheckBox" IsChecked="{Binding IsEffectsPanelVisible}" />
-          <MenuItem Header="Timeline Panel" ToggleType="CheckBox" IsChecked="{Binding IsTimelinePanelVisible}" />
-          <Separator />
-          <MenuItem Header="Reset Workspace Layout" Command="{Binding ResetWorkspaceLayoutCommand}" />
-        </MenuItem>
+            <MenuItem Header="_View">
+              <MenuItem Header="Zoom In" Command="{Binding CompositionViewer.ZoomInCommand}" />
+              <MenuItem Header="Zoom Out" Command="{Binding CompositionViewer.ZoomOutCommand}" />
+              <MenuItem Header="Fit to Composition" Command="{Binding CompositionViewer.ResetViewportCommand}" />
+              <Separator />
+              <MenuItem Header="Transparency Grid" ToggleType="CheckBox" IsChecked="{Binding CompositionViewer.ShowCheckerboard}" />
+              <MenuItem Header="Grid &amp; Center Guides" ToggleType="CheckBox" IsChecked="{Binding CompositionViewer.ShowGridGuides}" />
+              <MenuItem Header="Title / Action Safe Margins" ToggleType="CheckBox" IsChecked="{Binding CompositionViewer.ShowSafeMargins}" />
+              <Separator />
+              <MenuItem Header="Full-Screen Preview" InputGesture="F11" ToggleType="CheckBox" IsChecked="{Binding IsFullScreenPreview}" Command="{Binding ToggleFullScreenPreviewCommand}" />
+            </MenuItem>
 
-        <MenuItem Header="_Help">
-          <MenuItem Header="Keyboard Shortcuts" Command="{Binding ExecuteMenuActionCommand}" CommandParameter="Help &gt; Keyboard Shortcuts" />
-          <MenuItem Header="About Motion Studio" Command="{Binding ExecuteMenuActionCommand}" CommandParameter="Help &gt; About Motion Studio" />
-        </MenuItem>
-      </Menu>
+            <MenuItem Header="_Window">
+              <MenuItem Header="Media Library" ToggleType="CheckBox" IsChecked="{Binding IsProjectPanelVisible}" />
+              <MenuItem Header="Effects &amp; Presets" ToggleType="CheckBox" IsChecked="{Binding IsEffectsPanelVisible}" />
+              <MenuItem Header="Tools (Crop &amp; Aspect)" ToggleType="CheckBox" IsChecked="{Binding IsToolsPanelVisible}" />
+              <Separator />
+              <MenuItem Header="Properties Panel" ToggleType="CheckBox" IsChecked="{Binding IsPropertiesPanelVisible}" />
+              <MenuItem Header="Timeline Panel" ToggleType="CheckBox" IsChecked="{Binding IsTimelinePanelVisible}" />
+              <MenuItem Header="Graph Editor" ToggleType="CheckBox" IsChecked="{Binding TimelinePanel.IsGraphEditorVisible}" />
+              <Separator />
+              <MenuItem Header="Workspace: Default" Command="{Binding SelectWorkspacePresetCommand}" CommandParameter="Default" />
+              <MenuItem Header="Workspace: Animation" Command="{Binding SelectWorkspacePresetCommand}" CommandParameter="Animation" />
+              <MenuItem Header="Workspace: Effects" Command="{Binding SelectWorkspacePresetCommand}" CommandParameter="Effects" />
+              <MenuItem Header="Workspace: Preview Focus" Command="{Binding SelectWorkspacePresetCommand}" CommandParameter="Preview" />
+              <Separator />
+              <MenuItem Header="Reset Workspace Layout" Command="{Binding ResetWorkspaceLayoutCommand}" />
+            </MenuItem>
+
+            <MenuItem Header="_Help">
+              <MenuItem Header="Keyboard Shortcuts..." Command="{Binding ShowKeyboardShortcutsCommand}" />
+              <MenuItem Header="About Motion Studio" Command="{Binding ExecuteMenuActionCommand}" CommandParameter="Motion Studio — GPU-Accelerated Motion Graphics Editor" />
+            </MenuItem>
+          </Menu>
+        </StackPanel>
+
+        <!-- Center Subtle Active Comp Context -->
+        <TextBlock Grid.Column="1"
+                   Text="{Binding ActiveCompositionSummary}"
+                   FontSize="11"
+                   Foreground="{StaticResource StudioTextMutedBrush}"
+                   HorizontalAlignment="Center"
+                   VerticalAlignment="Center"
+                   IsHitTestVisible="False" />
+
+        <!-- Right Quick Import Action -->
+        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+          <Button Classes="studio-btn"
+                  Padding="9,2"
+                  Height="22"
+                  FontSize="10.5"
+                  Command="{Binding ImportMediaCommand}"
+                  ToolTip.Tip="Import Video, Images, or Audio (Ctrl+I)">
+            <StackPanel Orientation="Horizontal" Spacing="5">
+              <Path Data="{StaticResource IconImport}" Width="10" Height="10" Stretch="Uniform"
+                    Stroke="{StaticResource StudioTextSecondaryBrush}" StrokeThickness="1.5" StrokeLineCap="Round" StrokeJoin="Round" />
+              <TextBlock Text="Import" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+        </StackPanel>
+      </Grid>
     </Border>
 
-    <!-- 2. Main Tools Toolbar -->
+    <!-- 2. Main Tools & Workspace Toolbar -->
     <Border Grid.Row="1"
             Background="{StaticResource StudioBgPanelBrush}"
             BorderBrush="{StaticResource StudioBorderBrush}"
             BorderThickness="0,0,0,1"
             Padding="10,4">
-      <Grid ColumnDefinitions="Auto,Auto,*,Auto">
-        <ItemsControl ItemsSource="{Binding Tools}">
+      <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto">
+        <!-- Editing Tools -->
+        <ItemsControl ItemsSource="{Binding Tools}" VerticalAlignment="Center">
           <ItemsControl.ItemsPanel>
             <ItemsPanelTemplate>
-              <StackPanel Orientation="Horizontal" Spacing="3" />
+              <StackPanel Orientation="Horizontal" Spacing="2" />
             </ItemsPanelTemplate>
           </ItemsControl.ItemsPanel>
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="models:EditorToolItem">
-              <ToggleButton Classes="tool-btn"
+              <ToggleButton Classes="active-tool-btn"
                             IsChecked="{Binding IsSelected, Mode=OneWay}"
                             Command="{Binding #RootWindow.((vm:MainWindowViewModel)DataContext).SelectToolCommand}"
                             CommandParameter="{Binding}"
                             ToolTip.Tip="{Binding TooltipText}">
                 <Path Data="{Binding IconKey, Converter={x:Static conv:ResourceGeometryConverter.Instance}}"
-                      Width="14"
-                      Height="14"
+                      Width="13.5"
+                      Height="13.5"
                       Stretch="Uniform"
                       Stroke="{StaticResource StudioTextPrimaryBrush}"
                       StrokeThickness="1.35"
@@ -139,9 +226,20 @@
           </ItemsControl.ItemTemplate>
         </ItemsControl>
 
-        <!-- Undo / Redo Quick Actions -->
-        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="2" Margin="12,0,0,0" VerticalAlignment="Center">
+        <!-- Snapping & Undo/Redo -->
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="2" Margin="8,0,0,0" VerticalAlignment="Center">
           <Border Width="1" Height="16" Background="{StaticResource StudioBorderBrush}" Margin="0,0,6,0" />
+          <ToggleButton Classes="tool-btn"
+                        Width="78" Height="24"
+                        IsChecked="{Binding IsSnappingEnabled, Mode=TwoWay}"
+                        ToolTip.Tip="Toggle Center &amp; Guide Snapping">
+            <StackPanel Orientation="Horizontal" Spacing="4">
+              <Path Data="{StaticResource IconSnap}" Width="11" Height="11" Stretch="Uniform"
+                    Stroke="{StaticResource StudioTextPrimaryBrush}" StrokeThickness="1.35" StrokeLineCap="Round" />
+              <TextBlock Text="Snapping" FontSize="10.5" VerticalAlignment="Center" />
+            </StackPanel>
+          </ToggleButton>
+          <Border Width="1" Height="16" Background="{StaticResource StudioBorderBrush}" Margin="6,0" />
           <Button Classes="icon-btn"
                   Command="{Binding UndoCommand}"
                   ToolTip.Tip="{Binding UndoTooltip}">
@@ -160,59 +258,175 @@
           </Button>
         </StackPanel>
 
-        <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-          <TextBlock Text="{Binding ActiveTool.Name}"
-                     FontSize="11"
-                     Foreground="{StaticResource StudioTextSecondaryBrush}"
-                     VerticalAlignment="Center" />
-          <Border Background="{StaticResource StudioBgHeaderBrush}"
-                  BorderBrush="{StaticResource StudioBorderBrush}"
-                  BorderThickness="1"
-                  CornerRadius="3"
-                  Padding="8,3">
-            <TextBlock Text="Workspace: Motion Default"
-                       FontSize="11"
-                       Foreground="{StaticResource StudioTextPrimaryBrush}" />
-          </Border>
+        <!-- Quick Layer Creation Strip -->
+        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" Margin="8,0,0,0" VerticalAlignment="Center">
+          <Border Width="1" Height="16" Background="{StaticResource StudioBorderBrush}" Margin="0,0,4,0" />
+          <Button Classes="studio-btn" Padding="7,3" FontSize="10.5"
+                  Command="{Binding AddLayerCommand}" CommandParameter="{x:Static domain:LayerType.Text}"
+                  ToolTip.Tip="Add Text Layer to Active Composition">
+            <StackPanel Orientation="Horizontal" Spacing="4">
+              <Path Data="{StaticResource IconTypeTool}" Width="10" Height="10" Stretch="Uniform"
+                    Stroke="{StaticResource StudioTextSecondaryBrush}" StrokeThickness="1.4" StrokeLineCap="Round" />
+              <TextBlock Text="Text" />
+            </StackPanel>
+          </Button>
+          <Button Classes="studio-btn" Padding="7,3" FontSize="10.5"
+                  Command="{Binding AddLayerCommand}" CommandParameter="{x:Static domain:LayerType.Shape}"
+                  ToolTip.Tip="Add Vector Shape Layer">
+            <StackPanel Orientation="Horizontal" Spacing="4">
+              <Path Data="{StaticResource IconShapeTool}" Width="10" Height="10" Stretch="Uniform"
+                    Stroke="{StaticResource StudioTextSecondaryBrush}" StrokeThickness="1.4" />
+              <TextBlock Text="Shape" />
+            </StackPanel>
+          </Button>
+          <Button Classes="studio-btn" Padding="7,3" FontSize="10.5"
+                  Command="{Binding AddLayerCommand}" CommandParameter="{x:Static domain:LayerType.Solid}"
+                  ToolTip.Tip="Add Solid Color Layer">
+            <StackPanel Orientation="Horizontal" Spacing="4">
+              <Path Data="{StaticResource IconSolid}" Width="10" Height="10" Stretch="Uniform"
+                    Stroke="{StaticResource StudioTextSecondaryBrush}" StrokeThickness="1.4" />
+              <TextBlock Text="Solid" />
+            </StackPanel>
+          </Button>
+        </StackPanel>
+
+        <!-- Right: Workspace Switcher -->
+        <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
+          <Path Data="{StaticResource IconWorkspace}" Width="12" Height="12" Stretch="Uniform"
+                Stroke="{StaticResource StudioTextMutedBrush}" StrokeThickness="1.35" Margin="0,0,4,0" />
+          <Button Classes="chip-btn" Classes.active="{Binding IsDefaultWorkspace}"
+                  Content="Default"
+                  Command="{Binding SelectWorkspacePresetCommand}" CommandParameter="Default"
+                  ToolTip.Tip="Balanced workspace with Media Library and Properties" />
+          <Button Classes="chip-btn" Classes.active="{Binding IsAnimationWorkspace}"
+                  Content="Animation"
+                  Command="{Binding SelectWorkspacePresetCommand}" CommandParameter="Animation"
+                  ToolTip.Tip="Collapse left panel to focus on Viewer, Timeline, and Properties" />
+          <Button Classes="chip-btn" Classes.active="{Binding IsEffectsWorkspace}"
+                  Content="Effects"
+                  Command="{Binding SelectWorkspacePresetCommand}" CommandParameter="Effects"
+                  ToolTip.Tip="Open Effects &amp; Presets alongside Properties" />
+          <Button Classes="chip-btn" Classes.active="{Binding IsPreviewWorkspace}"
+                  Content="Preview"
+                  Command="{Binding ToggleFullScreenPreviewCommand}"
+                  ToolTip.Tip="Full-Screen Composition Preview (F11)" />
         </StackPanel>
       </Grid>
     </Border>
 
-    <!-- 3. Resizable Multi-Panel Workspace -->
+    <!-- 3. Resizable Multi-Panel Workspace (Left Tool Rail + Collapsible Left Drawer | Viewer | Full-Height Right Properties) -->
     <Grid Grid.Row="2"
+          x:Name="WorkspaceRootGrid"
           Margin="4"
-          RowDefinitions="*,Auto,270">
-      <!-- Top Row: Project | Composition Viewer | Properties & Effects -->
-      <Grid Grid.Row="0" ColumnDefinitions="270,Auto,*,Auto,310">
-        <!-- Project Panel -->
-        <panels:ProjectPanelView Grid.Column="0"
-                                 DataContext="{Binding ProjectPanel}"
-                                 IsVisible="{Binding #RootWindow.((vm:MainWindowViewModel)DataContext).IsProjectPanelVisible}" />
+          RowDefinitions="*,Auto,286">
+      <!-- Top Row -->
+      <Grid Grid.Row="0"
+            x:Name="TopWorkspaceGrid"
+            ColumnDefinitions="48,286,Auto,*,Auto,324">
+        <!-- Col 0: Narrow Vertical Tool Rail -->
+        <Border Grid.Column="0"
+                IsVisible="{Binding IsToolRailVisible}"
+                Background="{StaticResource StudioBgPanelBrush}"
+                BorderBrush="{StaticResource StudioBorderBrush}"
+                BorderThickness="1"
+                CornerRadius="4"
+                Margin="0,0,4,0"
+                Padding="2,6">
+          <StackPanel Spacing="6" HorizontalAlignment="Center">
+            <!-- 1. Media Library Tab -->
+            <Grid>
+              <Border Width="2.5" Height="22"
+                      HorizontalAlignment="Left"
+                      VerticalAlignment="Center"
+                      CornerRadius="2"
+                      Background="{StaticResource StudioAccentBrush}"
+                      IsVisible="{Binding IsMediaTabActive}" />
+              <Button Classes="rail-btn"
+                      Classes.active="{Binding IsMediaTabActive}"
+                      Command="{Binding ToggleLeftTabCommand}"
+                      CommandParameter="Media"
+                      ToolTip.Tip="Media Library (click active icon to collapse)">
+                <StackPanel Spacing="3" HorizontalAlignment="Center">
+                  <Path Data="{StaticResource IconFootage}" Width="14" Height="14" Stretch="Uniform"
+                        Stroke="{StaticResource StudioTextPrimaryBrush}" StrokeThickness="1.35"
+                        HorizontalAlignment="Center" />
+                  <TextBlock Text="Media" FontSize="9" HorizontalAlignment="Center" />
+                </StackPanel>
+              </Button>
+            </Grid>
 
-        <GridSplitter Grid.Column="1"
+            <!-- 2. Effects & Presets Tab -->
+            <Grid>
+              <Border Width="2.5" Height="22"
+                      HorizontalAlignment="Left"
+                      VerticalAlignment="Center"
+                      CornerRadius="2"
+                      Background="{StaticResource StudioAccentBrush}"
+                      IsVisible="{Binding IsEffectsTabActive}" />
+              <Button Classes="rail-btn"
+                      Classes.active="{Binding IsEffectsTabActive}"
+                      Command="{Binding ToggleLeftTabCommand}"
+                      CommandParameter="Effects"
+                      ToolTip.Tip="Effects &amp; Presets (click active icon to collapse)">
+                <StackPanel Spacing="3" HorizontalAlignment="Center">
+                  <Path Data="{StaticResource IconFx}" Width="14" Height="14" Stretch="Uniform"
+                        Stroke="{StaticResource StudioTextPrimaryBrush}" StrokeThickness="1.35" StrokeLineCap="Round"
+                        HorizontalAlignment="Center" />
+                  <TextBlock Text="Effects" FontSize="9" HorizontalAlignment="Center" />
+                </StackPanel>
+              </Button>
+            </Grid>
+
+            <!-- 3. Tools (Crop & Aspect Ratio) Tab -->
+            <Grid>
+              <Border Width="2.5" Height="22"
+                      HorizontalAlignment="Left"
+                      VerticalAlignment="Center"
+                      CornerRadius="2"
+                      Background="{StaticResource StudioAccentBrush}"
+                      IsVisible="{Binding IsToolsTabActive}" />
+              <Button Classes="rail-btn"
+                      Classes.active="{Binding IsToolsTabActive}"
+                      Command="{Binding ToggleLeftTabCommand}"
+                      CommandParameter="Tools"
+                      ToolTip.Tip="Tools — Crop &amp; Aspect Ratio (click active icon to collapse)">
+                <StackPanel Spacing="3" HorizontalAlignment="Center">
+                  <Path Data="{StaticResource IconCrop}" Width="14" Height="14" Stretch="Uniform"
+                        Stroke="{StaticResource StudioTextPrimaryBrush}" StrokeThickness="1.35" StrokeLineCap="Round"
+                        HorizontalAlignment="Center" />
+                  <TextBlock Text="Tools" FontSize="9" HorizontalAlignment="Center" />
+                </StackPanel>
+              </Button>
+            </Grid>
+          </StackPanel>
+        </Border>
+
+        <!-- Col 1: Collapsible Left Drawer (Media / Effects / Tools) -->
+        <Grid Grid.Column="1" IsVisible="{Binding IsLeftDrawerOpen}">
+          <panels:ProjectPanelView DataContext="{Binding ProjectPanel}"
+                                   IsVisible="{Binding #RootWindow.((vm:MainWindowViewModel)DataContext).IsMediaTabActive}" />
+          <panels:EffectsPanelView DataContext="{Binding EffectsPanel}"
+                                   IsVisible="{Binding #RootWindow.((vm:MainWindowViewModel)DataContext).IsEffectsTabActive}" />
+          <panels:ToolsPanelView DataContext="{Binding CropTool}"
+                                 IsVisible="{Binding #RootWindow.((vm:MainWindowViewModel)DataContext).IsToolsTabActive}" />
+        </Grid>
+
+        <GridSplitter Grid.Column="2"
                       Classes="studio-splitter-v"
-                      IsVisible="{Binding IsProjectPanelVisible}" />
+                      IsVisible="{Binding IsLeftDrawerOpen}" />
 
-        <!-- Composition Viewer -->
-        <panels:CompositionViewerView Grid.Column="2"
+        <!-- Col 3: Central Composition Viewer -->
+        <panels:CompositionViewerView Grid.Column="3"
                                       DataContext="{Binding CompositionViewer}" />
 
-        <GridSplitter Grid.Column="3" Classes="studio-splitter-v" />
+        <GridSplitter Grid.Column="4"
+                      Classes="studio-splitter-v"
+                      IsVisible="{Binding IsPropertiesPanelVisible}" />
 
-        <!-- Right Column: Properties + Effects -->
-        <Grid Grid.Column="4" RowDefinitions="*,Auto,*">
-          <panels:PropertiesPanelView Grid.Row="0"
-                                      DataContext="{Binding PropertiesPanel}"
-                                      IsVisible="{Binding #RootWindow.((vm:MainWindowViewModel)DataContext).IsPropertiesPanelVisible}" />
-
-          <GridSplitter Grid.Row="1"
-                        Classes="studio-splitter-h"
-                        IsVisible="{Binding IsPropertiesPanelVisible}" />
-
-          <panels:EffectsPanelView Grid.Row="2"
-                                   DataContext="{Binding EffectsPanel}"
-                                   IsVisible="{Binding #RootWindow.((vm:MainWindowViewModel)DataContext).IsEffectsPanelVisible}" />
-        </Grid>
+        <!-- Col 5: Dedicated Full-Height Properties Panel -->
+        <panels:PropertiesPanelView Grid.Column="5"
+                                    DataContext="{Binding PropertiesPanel}"
+                                    IsVisible="{Binding #RootWindow.((vm:MainWindowViewModel)DataContext).IsPropertiesPanelVisible}" />
       </Grid>
 
       <GridSplitter Grid.Row="1"
@@ -231,23 +445,41 @@
             BorderBrush="{StaticResource StudioBorderBrush}"
             BorderThickness="0,1,0,0"
             Padding="10,4">
-      <Grid ColumnDefinitions="*,Auto,Auto">
-        <TextBlock Text="{Binding StatusMessage}"
-                   FontSize="11"
-                   Foreground="{StaticResource StudioTextSecondaryBrush}"
-                   VerticalAlignment="Center"
-                   TextTrimming="CharacterEllipsis" />
+      <Grid ColumnDefinitions="*,Auto,Auto,Auto">
+        <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
+          <Border Width="5" Height="5" CornerRadius="3" Background="{StaticResource StudioTextMutedBrush}" VerticalAlignment="Center" />
+          <TextBlock Text="{Binding StatusMessage}"
+                     FontSize="11"
+                     Foreground="{StaticResource StudioTextSecondaryBrush}"
+                     VerticalAlignment="Center"
+                     TextTrimming="CharacterEllipsis" />
+        </StackPanel>
+
         <TextBlock Grid.Column="1"
-                   Text="{Binding ActiveCompositionSummary}"
-                   FontSize="11"
+                   Text="{Binding ActiveTool.TooltipText}"
+                   FontSize="10.5"
                    Foreground="{StaticResource StudioTextMutedBrush}"
-                   Margin="16,0"
+                   Margin="12,0"
                    VerticalAlignment="Center" />
-        <TextBlock Grid.Column="2"
-                   Text="RAM Cache: Idle · Backend: Pending D3D12"
-                   FontSize="11"
-                   Foreground="{StaticResource StudioTextMutedBrush}"
-                   VerticalAlignment="Center" />
+
+        <Border Grid.Column="2" Width="1" Height="12" Background="{StaticResource StudioBorderBrush}" Margin="0,0,10,0" VerticalAlignment="Center" />
+
+        <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center"
+                    ToolTip.Tip="Active Rendering Engine Backend">
+          <Border Width="6" Height="6" CornerRadius="3"
+                  Background="{StaticResource StudioSuccessBrush}"
+                  IsVisible="{Binding IsGpuActive}"
+                  VerticalAlignment="Center" />
+          <Border Width="6" Height="6" CornerRadius="3"
+                  Background="{StaticResource StudioKeyframeBrush}"
+                  IsVisible="{Binding !IsGpuActive}"
+                  VerticalAlignment="Center" />
+          <TextBlock Text="{Binding RenderBackendLabel}"
+                     FontSize="10.5"
+                     FontWeight="Medium"
+                     Foreground="{StaticResource StudioTextSecondaryBrush}"
+                     VerticalAlignment="Center" />
+        </StackPanel>
       </Grid>
     </Border>
   </Grid>

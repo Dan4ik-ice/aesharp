@@ -920,6 +920,87 @@ public sealed class MediaEngineTests : IDisposable
         Assert.Equal(0, frameDecoder.CachedBytes);
     }
 
+    [Fact]
+    public async Task MediaLibrary_EmptyStateImportFilteringGridListMultiSelectDeleteAndComps_WorkEndToEnd()
+    {
+        var (session, _, _, frameDecoder, _, _) = CreateMediaEnvironment();
+        using var _ = frameDecoder;
+
+        var status = new StudioStatusService();
+        var pngPath = TestMediaGenerator.CreatePng(_tempDir, "poster.png", 160, 90, SKColors.DodgerBlue);
+        var mp4Path = TestMediaGenerator.CreateColorSteppedVideo(_tempDir, "clip.mp4", 128, 72, 15, 15);
+        var wavPath = TestMediaGenerator.CreateWav(_tempDir, "music.wav", 44100, 1, 0.6);
+
+        var panelVm = new ProjectPanelViewModel(
+            session,
+            status,
+            new StubCompDialogService(),
+            new StubImportDialogService([pngPath, mp4Path, wavPath]));
+
+        // 1. Fresh project starts in Media Library empty state (0 imported media)
+        Assert.True(panelVm.IsAllMediaSelected);
+        Assert.True(panelVm.ShowEmptyMediaState);
+        Assert.False(panelVm.ShowCompactImportControls);
+        Assert.Equal("0 items", panelVm.HeaderCountLabel);
+        Assert.Equal("Add Media", panelVm.EmptyStateHeading);
+        Assert.Equal("Drag and drop your media files here", panelVm.EmptyStateInstruction);
+        Assert.Equal("Images, Videos and Audio", panelVm.EmptyStateFormats);
+        Assert.Single(panelVm.CompositionItems);
+        Assert.True(panelVm.CompositionItems[0].IsActiveComposition);
+
+        // 2. Import Media via button command -> empty state disappears, thumbnails populate in Grid View
+        await panelVm.ImportMediaCommand.ExecuteAsync(null);
+        Assert.False(panelVm.ShowEmptyMediaState);
+        Assert.True(panelVm.ShowCompactImportControls);
+        Assert.True(panelVm.ShowMediaGrid);
+        Assert.False(panelVm.ShowMediaList);
+        Assert.Equal(3, panelVm.MediaItems.Count);
+        Assert.Equal("3 items", panelVm.HeaderCountLabel);
+
+        // 3. Filter categories (Videos, Images, Audio, Comps, All Media)
+        panelVm.SelectCategoryCommand.Execute(ProjectPanelViewModel.CategoryVideos);
+        Assert.Single(panelVm.MediaItems);
+        Assert.True(panelVm.MediaItems[0].IsVideo);
+
+        panelVm.SelectCategoryCommand.Execute(ProjectPanelViewModel.CategoryImages);
+        Assert.Single(panelVm.MediaItems);
+        Assert.True(panelVm.MediaItems[0].IsImage);
+
+        panelVm.SelectCategoryCommand.Execute(ProjectPanelViewModel.CategoryAudio);
+        Assert.Single(panelVm.MediaItems);
+        Assert.True(panelVm.MediaItems[0].IsAudio);
+
+        panelVm.SelectCategoryCommand.Execute(ProjectPanelViewModel.CategoryCompositions);
+        Assert.True(panelVm.IsCompsSelected);
+        Assert.Single(panelVm.CompositionItems);
+        Assert.NotEmpty(panelVm.GeneratedAssetItems);
+
+        panelVm.SelectCategoryCommand.Execute(ProjectPanelViewModel.CategoryAllMedia);
+        Assert.Equal(3, panelVm.MediaItems.Count);
+
+        // 4. Switch between Grid View and List View
+        panelVm.SetListViewCommand.Execute(null);
+        Assert.True(panelVm.ShowMediaList);
+        Assert.False(panelVm.ShowMediaGrid);
+
+        panelVm.SetGridViewCommand.Execute(null);
+        Assert.True(panelVm.ShowMediaGrid);
+        Assert.False(panelVm.ShowMediaList);
+
+        // 5. Add imported media directly to active composition
+        var initialLayers = session.ActiveComposition!.Layers.Count;
+        panelVm.AddItemToActiveCompositionCommand.Execute(panelVm.MediaItems[0]);
+        Assert.Equal(initialLayers + 1, session.ActiveComposition.Layers.Count);
+
+        // 6. Multi-select and batch delete all 3 media items -> returns cleanly to Empty State
+        panelVm.UpdateSelectedMediaItems(panelVm.MediaItems.ToList());
+        Assert.Equal(3, panelVm.SelectedMediaCount);
+        panelVm.RemoveSelectedItemsCommand.Execute(null);
+        Assert.Empty(panelVm.MediaItems);
+        Assert.True(panelVm.ShowEmptyMediaState);
+        Assert.Equal("0 items", panelVm.HeaderCountLabel);
+    }
+
     private static (byte R, byte G, byte B) SampleCenterRgb(DecodedFrameData frame)
     {
         int cx = frame.Width / 2;

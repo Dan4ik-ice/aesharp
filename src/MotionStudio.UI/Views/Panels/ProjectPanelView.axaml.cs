@@ -19,19 +19,29 @@ public partial class ProjectPanelView : UserControl
 
     private Point _dragStartPoint;
     private ProjectItemNode? _pressedNode;
+    private Control? _pressedHostControl;
     private bool _dragStarted;
 
     public ProjectPanelView()
     {
         InitializeComponent();
 
+        AddHandler(DragDrop.DragEnterEvent, OnPanelDragOver);
         AddHandler(DragDrop.DragOverEvent, OnPanelDragOver);
+        AddHandler(DragDrop.DragLeaveEvent, OnPanelDragLeave);
         AddHandler(DragDrop.DropEvent, OnPanelDrop);
 
-        ItemsTreeView.AddHandler(PointerPressedEvent, OnTreePointerPressed, RoutingStrategies.Tunnel | RoutingStrategies.Bubble, handledEventsToo: true);
-        ItemsTreeView.AddHandler(PointerMovedEvent, OnTreePointerMoved, RoutingStrategies.Tunnel | RoutingStrategies.Bubble, handledEventsToo: true);
-        ItemsTreeView.AddHandler(PointerReleasedEvent, OnTreePointerReleased, RoutingStrategies.Tunnel | RoutingStrategies.Bubble, handledEventsToo: true);
-        ItemsTreeView.AddHandler(PointerCaptureLostEvent, OnTreePointerCaptureLost, RoutingStrategies.Tunnel | RoutingStrategies.Bubble, handledEventsToo: true);
+        AttachDragHandlers(MediaGridList);
+        AttachDragHandlers(MediaListView);
+        AttachDragHandlers(GeneratedAssetsList);
+    }
+
+    private void AttachDragHandlers(Control host)
+    {
+        host.AddHandler(PointerPressedEvent, OnItemsPointerPressed, RoutingStrategies.Tunnel | RoutingStrategies.Bubble, handledEventsToo: true);
+        host.AddHandler(PointerMovedEvent, OnItemsPointerMoved, RoutingStrategies.Tunnel | RoutingStrategies.Bubble, handledEventsToo: true);
+        host.AddHandler(PointerReleasedEvent, OnItemsPointerReleased, RoutingStrategies.Tunnel | RoutingStrategies.Bubble, handledEventsToo: true);
+        host.AddHandler(PointerCaptureLostEvent, OnItemsPointerCaptureLost, RoutingStrategies.Tunnel | RoutingStrategies.Bubble, handledEventsToo: true);
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
@@ -40,17 +50,49 @@ public partial class ProjectPanelView : UserControl
         base.OnDetachedFromVisualTree(e);
     }
 
+    private void OnMediaSelectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (sender is not ListBox listBox || DataContext is not ProjectPanelViewModel vm)
+        {
+            return;
+        }
+
+        var selected = listBox.SelectedItems?
+            .OfType<ProjectItemNode>()
+            .ToList() ?? [];
+
+        vm.UpdateSelectedMediaItems(selected);
+    }
+
+    private void OnCompositionCardPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (sender is Control { DataContext: ProjectItemNode node } control &&
+            e.GetCurrentPoint(control).Properties.IsLeftButtonPressed &&
+            !IsInteractiveSubControl(e.Source as Visual) &&
+            DataContext is ProjectPanelViewModel vm)
+        {
+            vm.ActivateItemCommand.Execute(node);
+        }
+    }
+
     private void OnPanelDragOver(object? sender, DragEventArgs e)
     {
         if (e.Data.Contains(DataFormats.Files))
         {
             e.DragEffects = DragDropEffects.Copy;
+            FileDropOverlay.IsVisible = true;
             e.Handled = true;
         }
     }
 
+    private void OnPanelDragLeave(object? sender, DragEventArgs e)
+    {
+        FileDropOverlay.IsVisible = false;
+    }
+
     private async void OnPanelDrop(object? sender, DragEventArgs e)
     {
+        FileDropOverlay.IsVisible = false;
         try
         {
             if (DataContext is not ProjectPanelViewModel vm || !e.Data.Contains(DataFormats.Files))
@@ -77,13 +119,13 @@ public partial class ProjectPanelView : UserControl
         }
         catch (Exception ex)
         {
-            MotionStudio.Media.MediaDiagnosticsLogger.Shared.LogError("ProjectPanelDrop", "Unhandled exception during file drop.", ex);
+            MotionStudio.Media.MediaDiagnosticsLogger.Shared.LogError("MediaLibraryDrop", "Unhandled exception during file drop.", ex);
         }
     }
 
-    private void OnTreePointerPressed(object? sender, PointerPressedEventArgs e)
+    private void OnItemsPointerPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (e.Route != RoutingStrategies.Tunnel)
+        if (e.Route != RoutingStrategies.Tunnel || sender is not Control host)
         {
             return;
         }
@@ -94,14 +136,13 @@ public partial class ProjectPanelView : UserControl
             return;
         }
 
-        // Let inline rename TextBox and TreeViewItem expand/collapse ToggleButton work normally
         if (IsInteractiveSubControl(e.Source as Visual))
         {
             ResetDragState(null);
             return;
         }
 
-        var node = FindProjectItemNode(e.Source as Visual);
+        var node = FindProjectItemNode(e.Source as Visual, host);
         if (node is null)
         {
             ResetDragState(null);
@@ -109,17 +150,12 @@ public partial class ProjectPanelView : UserControl
         }
 
         _pressedNode = node;
+        _pressedHostControl = host;
         _dragStartPoint = point.Position;
         _dragStarted = false;
-
-        // Capture on ItemsTreeView during the pre-drag threshold so upward/fast movement out of a 22px row never drops PointerMoved
-        if (node.CanDrag)
-        {
-            e.Pointer.Capture(ItemsTreeView);
-        }
     }
 
-    private async void OnTreePointerMoved(object? sender, PointerEventArgs e)
+    private async void OnItemsPointerMoved(object? sender, PointerEventArgs e)
     {
         if (e.Route != RoutingStrategies.Tunnel || _pressedNode is null || _dragStarted)
         {
@@ -150,8 +186,7 @@ public partial class ProjectPanelView : UserControl
         _dragStarted = true;
         _pressedNode = null;
 
-        // Release Avalonia pointer capture BEFORE starting native OLE DoDragDrop so Windows drag loop owns mouse capture cleanly
-        if (ReferenceEquals(e.Pointer.Captured, ItemsTreeView))
+        if (_pressedHostControl is not null && ReferenceEquals(e.Pointer.Captured, _pressedHostControl))
         {
             e.Pointer.Capture(null);
         }
@@ -164,7 +199,7 @@ public partial class ProjectPanelView : UserControl
         }
         catch (Exception ex)
         {
-            MotionStudio.Media.MediaDiagnosticsLogger.Shared.LogError("ProjectPanelDrag", "Exception during DragDrop.DoDragDrop.", ex);
+            MotionStudio.Media.MediaDiagnosticsLogger.Shared.LogError("MediaLibraryDrag", "Exception during DragDrop.DoDragDrop.", ex);
         }
         finally
         {
@@ -172,25 +207,17 @@ public partial class ProjectPanelView : UserControl
         }
     }
 
-    private void OnTreePointerReleased(object? sender, PointerReleasedEventArgs e)
+    private void OnItemsPointerReleased(object? sender, PointerReleasedEventArgs e)
     {
         if (e.Route != RoutingStrategies.Tunnel)
         {
             return;
         }
 
-        if (_pressedNode is not null && !_dragStarted && DataContext is ProjectPanelViewModel vm)
-        {
-            var node = _pressedNode;
-            ResetDragState(e.Pointer);
-            vm.ActivateItemCommand.Execute(node);
-            return;
-        }
-
         ResetDragState(e.Pointer);
     }
 
-    private void OnTreePointerCaptureLost(object? sender, PointerCaptureLostEventArgs e)
+    private void OnItemsPointerCaptureLost(object? sender, PointerCaptureLostEventArgs e)
     {
         if (!_dragStarted)
         {
@@ -200,9 +227,11 @@ public partial class ProjectPanelView : UserControl
 
     private void ResetDragState(IPointer? pointer)
     {
+        var host = _pressedHostControl;
         _pressedNode = null;
+        _pressedHostControl = null;
         _dragStarted = false;
-        if (pointer is not null && ReferenceEquals(pointer.Captured, ItemsTreeView))
+        if (pointer is not null && host is not null && ReferenceEquals(pointer.Captured, host))
         {
             pointer.Capture(null);
         }
@@ -211,9 +240,9 @@ public partial class ProjectPanelView : UserControl
     private static bool IsInteractiveSubControl(Visual? source)
     {
         var current = source;
-        while (current is not null && current is not TreeViewItem && current is not TreeView)
+        while (current is not null && current is not ListBoxItem && current is not ListBox)
         {
-            if (current is TextBox or ToggleButton)
+            if (current is TextBox or Button or ToggleButton)
             {
                 return true;
             }
@@ -222,10 +251,10 @@ public partial class ProjectPanelView : UserControl
         return false;
     }
 
-    private static ProjectItemNode? FindProjectItemNode(Visual? source)
+    private static ProjectItemNode? FindProjectItemNode(Visual? source, Control host)
     {
         var current = source;
-        while (current is not null && current is not TreeView)
+        while (current is not null && !ReferenceEquals(current, host))
         {
             if (current is StyledElement { DataContext: ProjectItemNode node })
             {

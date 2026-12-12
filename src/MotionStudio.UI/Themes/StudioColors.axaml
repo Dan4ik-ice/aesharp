@@ -1,46 +1,75 @@
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-  <!-- Studio Neutral Surfaces (dim grading suite hierarchy) -->
-  <Color x:Key="StudioBgDeepColor">#121215</Color>
-  <Color x:Key="StudioBgCanvasColor">#16161A</Color>
-  <Color x:Key="StudioBgPanelColor">#1C1C21</Color>
-  <Color x:Key="StudioBgHeaderColor">#232329</Color>
-  <Color x:Key="StudioBgControlColor">#282830</Color>
-  <Color x:Key="StudioBgControlHoverColor">#32323C</Color>
-  <Color x:Key="StudioBgControlPressedColor">#1F1F26</Color>
-  <Color x:Key="StudioBgInputColor">#141418</Color>
+  <!-- Override Avalonia FluentTheme Accent Palette with restrained studio blue -->
+  <Color x:Key="SystemAccentColor">#4389D8</Color>
+  <Color x:Key="SystemAccentColorDark1">#3574BE</Color>
+  <Color x:Key="SystemAccentColorDark2">#2B60A1</Color>
+  <Color x:Key="SystemAccentColorDark3">#224D82</Color>
+  <Color x:Key="SystemAccentColorLight1">#5B9BE0</Color>
+  <Color x:Key="SystemAccentColorLight2">#7BB1E9</Color>
+  <Color x:Key="SystemAccentColorLight3">#A5CBF2</Color>
 
-  <!-- Borders & Hairlines -->
-  <Color x:Key="StudioBorderColor">#2E2E36</Color>
-  <Color x:Key="StudioBorderSubtleColor">#24242B</Color>
-  <Color x:Key="StudioSplitterColor">#101013</Color>
+  <!-- Refined Neutral Graphite & Charcoal Surface Hierarchy -->
+  <Color x:Key="StudioBgDeepColor">#15171A</Color>
+  <Color x:Key="StudioBgCanvasColor">#181B1F</Color>
+  <Color x:Key="StudioBgPanelColor">#202328</Color>
+  <Color x:Key="StudioBgHeaderColor">#262A30</Color>
+  <Color x:Key="StudioBgElevatedColor">#2B2F35</Color>
+  <Color x:Key="StudioBgControlColor">#2B2F35</Color>
+  <Color x:Key="StudioBgControlHoverColor">#343940</Color>
+  <Color x:Key="StudioBgControlPressedColor">#23262C</Color>
+  <Color x:Key="StudioBgInputColor">#15171A</Color>
+  <Color x:Key="StudioBgHoverColor">#272B31</Color>
+  <Color x:Key="StudioBgSelectedColor">#2D323A</Color>
+  <Color x:Key="StudioBgSelectedHoverColor">#353B45</Color>
+  <Color x:Key="StudioToggleCheckedBgColor">#323740</Color>
+  <Color x:Key="StudioToggleCheckedBorderColor">#4B525E</Color>
+
+  <!-- Borders & Separators -->
+  <Color x:Key="StudioBorderColor">#343940</Color>
+  <Color x:Key="StudioBorderSubtleColor">#2A2E34</Color>
+  <Color x:Key="StudioBorderFocusColor">#4389D8</Color>
+  <Color x:Key="StudioSplitterColor">#131518</Color>
 
   <!-- Typography -->
-  <Color x:Key="StudioTextPrimaryColor">#E6E6EC</Color>
-  <Color x:Key="StudioTextSecondaryColor">#9E9EA9</Color>
-  <Color x:Key="StudioTextMutedColor">#666672</Color>
+  <Color x:Key="StudioTextPrimaryColor">#D8DCE2</Color>
+  <Color x:Key="StudioTextSecondaryColor">#9299A4</Color>
+  <Color x:Key="StudioTextMutedColor">#69717D</Color>
 
-  <!-- Restrained Accents -->
-  <Color x:Key="StudioAccentColor">#3D8BFF</Color>
-  <Color x:Key="StudioAccentHoverColor">#5499FF</Color>
-  <Color x:Key="StudioAccentPressedColor">#2A72E0</Color>
-  <Color x:Key="StudioAccentSoftColor">#243D8BFF</Color>
-  <Color x:Key="StudioPlayheadColor">#E5484D</Color>
-  <Color x:Key="StudioKeyframeColor">#E5A93B</Color>
-  <Color x:Key="StudioSuccessColor">#3BB273</Color>
+  <!-- Sparing, Restrained Accents -->
+  <Color x:Key="StudioAccentColor">#4389D8</Color>
+  <Color x:Key="StudioAccentHoverColor">#5496E0</Color>
+  <Color x:Key="StudioAccentPressedColor">#3574BE</Color>
+  <Color x:Key="StudioAccentSoftColor">#1F4389D8</Color>
+  <Color x:Key="StudioAccentBorderColor">#664389D8</Color>
+  <Color x:Key="StudioPlayheadColor">#4389D8</Color>
+  <Color x:Key="StudioKeyframeColor">#D9A441</Color>
+  <Color x:Key="StudioSuccessColor">#3BA56D</Color>
+  <Color x:Key="StudioSuccessSoftColor">#1E3BA56D</Color>
+  <Color x:Key="StudioDangerColor">#D9534F</Color>
+  <Color x:Key="StudioDangerSoftColor">#26D9534F</Color>
+  <Color x:Key="StudioWorkAreaColor">#343940</Color>
+  <Color x:Key="StudioCacheBarColor">#3BA56D</Color>
 
   <!-- Brushes -->
   <SolidColorBrush x:Key="StudioBgDeepBrush" Color="{StaticResource StudioBgDeepColor}" />
   <SolidColorBrush x:Key="StudioBgCanvasBrush" Color="{StaticResource StudioBgCanvasColor}" />
   <SolidColorBrush x:Key="StudioBgPanelBrush" Color="{StaticResource StudioBgPanelColor}" />
   <SolidColorBrush x:Key="StudioBgHeaderBrush" Color="{StaticResource StudioBgHeaderColor}" />
+  <SolidColorBrush x:Key="StudioBgElevatedBrush" Color="{StaticResource StudioBgElevatedColor}" />
   <SolidColorBrush x:Key="StudioBgControlBrush" Color="{StaticResource StudioBgControlColor}" />
   <SolidColorBrush x:Key="StudioBgControlHoverBrush" Color="{StaticResource StudioBgControlHoverColor}" />
   <SolidColorBrush x:Key="StudioBgControlPressedBrush" Color="{StaticResource StudioBgControlPressedColor}" />
   <SolidColorBrush x:Key="StudioBgInputBrush" Color="{StaticResource StudioBgInputColor}" />
+  <SolidColorBrush x:Key="StudioBgHoverBrush" Color="{StaticResource StudioBgHoverColor}" />
+  <SolidColorBrush x:Key="StudioBgSelectedBrush" Color="{StaticResource StudioBgSelectedColor}" />
+  <SolidColorBrush x:Key="StudioBgSelectedHoverBrush" Color="{StaticResource StudioBgSelectedHoverColor}" />
+  <SolidColorBrush x:Key="StudioToggleCheckedBgBrush" Color="{StaticResource StudioToggleCheckedBgColor}" />
+  <SolidColorBrush x:Key="StudioToggleCheckedBorderBrush" Color="{StaticResource StudioToggleCheckedBorderColor}" />
 
   <SolidColorBrush x:Key="StudioBorderBrush" Color="{StaticResource StudioBorderColor}" />
   <SolidColorBrush x:Key="StudioBorderSubtleBrush" Color="{StaticResource StudioBorderSubtleColor}" />
+  <SolidColorBrush x:Key="StudioBorderFocusBrush" Color="{StaticResource StudioBorderFocusColor}" />
   <SolidColorBrush x:Key="StudioSplitterBrush" Color="{StaticResource StudioSplitterColor}" />
 
   <SolidColorBrush x:Key="StudioTextPrimaryBrush" Color="{StaticResource StudioTextPrimaryColor}" />
@@ -51,23 +80,65 @@
   <SolidColorBrush x:Key="StudioAccentHoverBrush" Color="{StaticResource StudioAccentHoverColor}" />
   <SolidColorBrush x:Key="StudioAccentPressedBrush" Color="{StaticResource StudioAccentPressedColor}" />
   <SolidColorBrush x:Key="StudioAccentSoftBrush" Color="{StaticResource StudioAccentSoftColor}" />
+  <SolidColorBrush x:Key="StudioAccentBorderBrush" Color="{StaticResource StudioAccentBorderColor}" />
   <SolidColorBrush x:Key="StudioPlayheadBrush" Color="{StaticResource StudioPlayheadColor}" />
   <SolidColorBrush x:Key="StudioKeyframeBrush" Color="{StaticResource StudioKeyframeColor}" />
   <SolidColorBrush x:Key="StudioSuccessBrush" Color="{StaticResource StudioSuccessColor}" />
+  <SolidColorBrush x:Key="StudioSuccessSoftBrush" Color="{StaticResource StudioSuccessSoftColor}" />
+  <SolidColorBrush x:Key="StudioDangerBrush" Color="{StaticResource StudioDangerColor}" />
+  <SolidColorBrush x:Key="StudioDangerSoftBrush" Color="{StaticResource StudioDangerSoftColor}" />
+  <SolidColorBrush x:Key="StudioWorkAreaBrush" Color="{StaticResource StudioWorkAreaColor}" />
+  <SolidColorBrush x:Key="StudioCacheBarBrush" Color="{StaticResource StudioCacheBarColor}" />
 
-  <!-- Checkerboard Transparency Pattern -->
+  <!-- Avalonia Fluent Dark Resource Overrides (restrained neutral selections & controls) -->
+  <SolidColorBrush x:Key="ListBoxItemBackgroundSelected" Color="#2D323A" />
+  <SolidColorBrush x:Key="ListBoxItemBackgroundSelectedPointerOver" Color="#353B45" />
+  <SolidColorBrush x:Key="ListBoxItemBackgroundSelectedUnfocused" Color="#282D34" />
+  <SolidColorBrush x:Key="ListBoxItemBackgroundPointerOver" Color="#262A30" />
+  <SolidColorBrush x:Key="TreeViewItemBackgroundSelected" Color="#2D323A" />
+  <SolidColorBrush x:Key="TreeViewItemBackgroundSelectedPointerOver" Color="#353B45" />
+  <SolidColorBrush x:Key="TreeViewItemBackgroundSelectedUnfocused" Color="#282D34" />
+  <SolidColorBrush x:Key="TreeViewItemBackgroundPointerOver" Color="#262A30" />
+  <SolidColorBrush x:Key="SliderTrackValueFill" Color="#69717D" />
+  <SolidColorBrush x:Key="SliderTrackValueFillPointerOver" Color="#8891A0" />
+  <SolidColorBrush x:Key="SliderTrackValueFillPressed" Color="#4389D8" />
+  <SolidColorBrush x:Key="SliderTrackFill" Color="#2E333B" />
+  <SolidColorBrush x:Key="SliderTrackFillPointerOver" Color="#3A4049" />
+  <SolidColorBrush x:Key="SliderThumbBackground" Color="#C6CCD4" />
+  <SolidColorBrush x:Key="SliderThumbBackgroundPointerOver" Color="#EAECEF" />
+  <SolidColorBrush x:Key="SliderThumbBackgroundPressed" Color="#4389D8" />
+  <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="#4389D8" />
+  <SolidColorBrush x:Key="TextControlBackground" Color="#15171A" />
+  <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="#191C20" />
+  <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="#15171A" />
+  <SolidColorBrush x:Key="ComboBoxBackground" Color="#2B2F35" />
+  <SolidColorBrush x:Key="ComboBoxBackgroundPointerOver" Color="#343940" />
+  <SolidColorBrush x:Key="ComboBoxBackgroundPressed" Color="#23262C" />
+  <SolidColorBrush x:Key="ComboBoxDropDownBackground" Color="#23262C" />
+  <SolidColorBrush x:Key="ComboBoxDropDownBorderBrush" Color="#343940" />
+  <SolidColorBrush x:Key="MenuFlyoutPresenterBackground" Color="#23262C" />
+  <SolidColorBrush x:Key="MenuFlyoutPresenterBorderBrush" Color="#343940" />
+  <SolidColorBrush x:Key="ExpanderHeaderBackground" Color="Transparent" />
+  <SolidColorBrush x:Key="ExpanderHeaderBackgroundPointerOver" Color="#2B2F35" />
+  <SolidColorBrush x:Key="ExpanderContentBackground" Color="Transparent" />
+  <SolidColorBrush x:Key="ScrollBarTrackFill" Color="Transparent" />
+  <SolidColorBrush x:Key="ScrollBarThumbFill" Color="#3A3F47" />
+  <SolidColorBrush x:Key="ScrollBarThumbFillPointerOver" Color="#4F5661" />
+  <SolidColorBrush x:Key="ScrollBarThumbFillPressed" Color="#636B78" />
+
+  <!-- Subtle Neutral Checkerboard Transparency Pattern -->
   <DrawingBrush x:Key="CheckerboardBrush"
                 TileMode="Tile"
                 DestinationRect="0,0,16,16"
                 SourceRect="0,0,16,16">
     <DrawingBrush.Drawing>
       <DrawingGroup>
-        <GeometryDrawing Brush="#1D1D22">
+        <GeometryDrawing Brush="#1B1E22">
           <GeometryDrawing.Geometry>
             <RectangleGeometry Rect="0,0,16,16" />
           </GeometryDrawing.Geometry>
         </GeometryDrawing>
-        <GeometryDrawing Brush="#26262C">
+        <GeometryDrawing Brush="#23272D">
           <GeometryDrawing.Geometry>
             <GeometryGroup>
               <RectangleGeometry Rect="0,0,8,8" />

@@ -62,6 +62,7 @@ internal sealed class LayerDto
     public Guid? MediaAssetId { get; set; }
     public string? LabelColorHex { get; set; }
     public string? TextContent { get; set; }
+    public CropRectDto? Crop { get; set; }
     public List<AnimatedPropertyDto> AnimatedProperties { get; set; } = [];
     public List<EffectInstanceDto> Effects { get; set; } = [];
 }
@@ -115,6 +116,15 @@ internal sealed class TransformDto
     public double Rotation { get; set; }
     public double AnchorPointX { get; set; }
     public double AnchorPointY { get; set; }
+}
+
+internal sealed class CropRectDto
+{
+    public double Left { get; set; }
+    public double Top { get; set; }
+    public double Right { get; set; } = 1.0;
+    public double Bottom { get; set; } = 1.0;
+    public CropAspectPreset AspectPreset { get; set; } = CropAspectPreset.Original;
 }
 
 internal sealed class ProjectItemDto

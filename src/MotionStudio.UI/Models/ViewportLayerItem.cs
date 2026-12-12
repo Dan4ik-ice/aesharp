@@ -51,11 +51,42 @@ public sealed partial class ViewportLayerItem : ObservableObject
     private bool _isMissingMedia;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowSelectionBox))]
     private bool _isSelected;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowSelectionBox))]
+    private bool _showCropOverlay;
+
+    [ObservableProperty]
+    private double _cropLeftPx;
+
+    [ObservableProperty]
+    private double _cropTopPx;
+
+    [ObservableProperty]
+    private double _cropWidthPx;
+
+    [ObservableProperty]
+    private double _cropHeightPx;
+
+    [ObservableProperty]
+    private double _cropRightMaskLeftPx;
+
+    [ObservableProperty]
+    private double _cropRightMaskWidthPx;
+
+    [ObservableProperty]
+    private double _cropBottomMaskTopPx;
+
+    [ObservableProperty]
+    private double _cropBottomMaskHeightPx;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowCpuPreview))]
     private bool _isGpuRendered;
+
+    public bool ShowSelectionBox => IsSelected && !ShowCropOverlay;
 
     public bool ShowCpuPreview => !IsGpuRendered;
     public bool IsTextLayer => LayerType == LayerType.Text;

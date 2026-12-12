@@ -10,32 +10,44 @@
              x:Name="TimelineRoot"
              DragDrop.AllowDrop="True">
   <Border Classes="studio-panel">
-    <Grid RowDefinitions="Auto,*">
-      <!-- Timeline Header, Layer Actions & Playback Transport -->
+    <Grid RowDefinitions="Auto,*,Auto">
+      <!-- 1. Timeline Top Header: Comp Tab, Layer Actions, Transport, Graph Toggle -->
       <Border Grid.Row="0" Classes="studio-panel-header">
         <Grid ColumnDefinitions="Auto,Auto,*,Auto">
+          <!-- Composition Tab (neutral matte graphite) -->
           <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-            <TextBlock Text="{Binding CompositionTitle}" Classes="panel-title" />
+            <Border Classes="panel-tab-active">
+              <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                <Path Data="{StaticResource IconLayers}" Width="12" Height="12" Stretch="Uniform"
+                      Stroke="{StaticResource StudioTextSecondaryBrush}" StrokeThickness="1.35" />
+                <TextBlock Text="{Binding CompositionTitle}" Classes="panel-title" />
+              </StackPanel>
+            </Border>
             <Border Background="{StaticResource StudioBgControlBrush}"
-                    CornerRadius="2"
-                    Padding="6,1">
+                    BorderBrush="{StaticResource StudioBorderSubtleBrush}"
+                    BorderThickness="1"
+                    CornerRadius="3"
+                    Padding="5,1">
               <TextBlock Text="{Binding FrameRateLabel}"
+                         Classes="tabular-readout"
                          FontSize="10"
                          Foreground="{StaticResource StudioTextSecondaryBrush}" />
             </Border>
           </StackPanel>
 
-          <!-- Layer & Keyframe Controls -->
-          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="2" Margin="14,0,0,0" VerticalAlignment="Center">
+          <!-- Layer Action Controls (neutral graphite surfaces) -->
+          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="2" Margin="12,0,0,0" VerticalAlignment="Center">
             <Button Classes="studio-btn"
-                    Padding="7,2"
+                    Padding="8,2"
+                    Height="22"
                     FontSize="10.5"
-                    ToolTip.Tip="Add New Layer">
+                    ToolTip.Tip="Add New Layer to Composition">
               <Button.Flyout>
                 <MenuFlyout>
                   <MenuItem Header="Text Layer" Command="{Binding AddLayerCommand}" CommandParameter="{x:Static domain:LayerType.Text}" />
                   <MenuItem Header="Shape Layer" Command="{Binding AddLayerCommand}" CommandParameter="{x:Static domain:LayerType.Shape}" />
                   <MenuItem Header="Solid Layer" Command="{Binding AddLayerCommand}" CommandParameter="{x:Static domain:LayerType.Solid}" />
+                  <Separator />
                   <MenuItem Header="Image Layer" Command="{Binding AddLayerCommand}" CommandParameter="{x:Static domain:LayerType.Image}" />
                   <MenuItem Header="Video Layer" Command="{Binding AddLayerCommand}" CommandParameter="{x:Static domain:LayerType.Video}" />
                   <MenuItem Header="Audio Layer" Command="{Binding AddLayerCommand}" CommandParameter="{x:Static domain:LayerType.Audio}" />
@@ -43,151 +55,191 @@
               </Button.Flyout>
               <StackPanel Orientation="Horizontal" Spacing="4">
                 <Path Data="{StaticResource IconPlus}" Width="9" Height="9" Stretch="Uniform"
-                      Stroke="{StaticResource StudioTextPrimaryBrush}" StrokeThickness="1.5" StrokeLineCap="Round" />
-                <TextBlock Text="Layer" />
+                      Stroke="{StaticResource StudioTextSecondaryBrush}" StrokeThickness="1.6" StrokeLineCap="Round" />
+                <TextBlock Text="Layer" VerticalAlignment="Center" />
               </StackPanel>
             </Button>
 
+            <Border Width="1" Height="14" Background="{StaticResource StudioBorderBrush}" Margin="5,0" />
+
             <Button Classes="icon-btn"
-                    ToolTip.Tip="Duplicate Selected Layer"
+                    ToolTip.Tip="Duplicate Selected Layer (Ctrl+D)"
                     IsEnabled="{Binding HasSelectedLayer}"
                     Command="{Binding DuplicateSelectedLayerCommand}">
-              <Path Data="{StaticResource IconDuplicate}" Width="11" Height="11" Stretch="Uniform"
+              <Path Data="{StaticResource IconDuplicate}" Width="11.5" Height="11.5" Stretch="Uniform"
                     Stroke="{StaticResource StudioTextSecondaryBrush}" StrokeThickness="1.35" StrokeJoin="Round" />
             </Button>
             <Button Classes="icon-btn"
                     ToolTip.Tip="Rename Selected Layer"
                     IsEnabled="{Binding HasSelectedLayer}"
                     Command="{Binding BeginRenameSelectedLayerCommand}">
-              <Path Data="{StaticResource IconRename}" Width="11" Height="11" Stretch="Uniform"
+              <Path Data="{StaticResource IconRename}" Width="11.5" Height="11.5" Stretch="Uniform"
                     Stroke="{StaticResource StudioTextSecondaryBrush}" StrokeThickness="1.35" StrokeJoin="Round" />
             </Button>
             <Button Classes="icon-btn"
                     ToolTip.Tip="Move Layer Up"
                     IsEnabled="{Binding HasSelectedLayer}"
                     Command="{Binding MoveSelectedLayerUpCommand}">
-              <Path Data="{StaticResource IconArrowUp}" Width="11" Height="11" Stretch="Uniform"
+              <Path Data="{StaticResource IconArrowUp}" Width="11.5" Height="11.5" Stretch="Uniform"
                     Stroke="{StaticResource StudioTextSecondaryBrush}" StrokeThickness="1.4" StrokeLineCap="Round" StrokeJoin="Round" />
             </Button>
             <Button Classes="icon-btn"
                     ToolTip.Tip="Move Layer Down"
                     IsEnabled="{Binding HasSelectedLayer}"
                     Command="{Binding MoveSelectedLayerDownCommand}">
-              <Path Data="{StaticResource IconArrowDown}" Width="11" Height="11" Stretch="Uniform"
+              <Path Data="{StaticResource IconArrowDown}" Width="11.5" Height="11.5" Stretch="Uniform"
                     Stroke="{StaticResource StudioTextSecondaryBrush}" StrokeThickness="1.4" StrokeLineCap="Round" StrokeJoin="Round" />
             </Button>
             <Button Classes="icon-btn"
-                    ToolTip.Tip="Delete Selected Layer"
+                    ToolTip.Tip="Delete Selected Layer (Delete)"
                     IsEnabled="{Binding HasSelectedLayer}"
                     Command="{Binding RemoveSelectedLayerCommand}">
-              <Path Data="{StaticResource IconTrash}" Width="11" Height="11" Stretch="Uniform"
+              <Path Data="{StaticResource IconTrash}" Width="11.5" Height="11.5" Stretch="Uniform"
                     Stroke="{StaticResource StudioTextSecondaryBrush}" StrokeThickness="1.35" StrokeLineCap="Round" StrokeJoin="Round" />
             </Button>
+          </StackPanel>
 
-            <Border Width="1" Height="14" Background="{StaticResource StudioBorderBrush}" Margin="4,0" />
+          <!-- Center: Clean Playback Transport Cluster -->
+          <Border Grid.Column="2"
+                  HorizontalAlignment="Center"
+                  VerticalAlignment="Center"
+                  Background="{StaticResource StudioBgInputBrush}"
+                  BorderBrush="{StaticResource StudioBorderSubtleBrush}"
+                  BorderThickness="1"
+                  CornerRadius="4"
+                  Padding="4,1">
+            <StackPanel Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
+              <Button Classes="icon-btn" Width="24" Height="22" ToolTip.Tip="First Frame (Home)" Command="{Binding FirstFrameCommand}">
+                <Path Data="{StaticResource IconFirstFrame}" Width="10" Height="10" Stretch="Uniform"
+                      Fill="{StaticResource StudioTextSecondaryBrush}" />
+              </Button>
+              <Button Classes="icon-btn" Width="24" Height="22" ToolTip.Tip="Previous Frame (Left Arrow)" Command="{Binding PreviousFrameCommand}">
+                <Path Data="{StaticResource IconPrevFrame}" Width="10" Height="10" Stretch="Uniform"
+                      Fill="{StaticResource StudioTextSecondaryBrush}" />
+              </Button>
 
+              <Button Classes="icon-btn" Width="26" Height="22"
+                      ToolTip.Tip="Play (Space)"
+                      IsVisible="{Binding !IsPlaying}"
+                      Command="{Binding PlayCommand}">
+                <Path Data="{StaticResource IconPlay}" Width="11" Height="11" Stretch="Uniform"
+                      Fill="{StaticResource StudioTextPrimaryBrush}" />
+              </Button>
+              <Button Classes="icon-btn" Width="26" Height="22"
+                      ToolTip.Tip="Pause (Space)"
+                      IsVisible="{Binding IsPlaying}"
+                      Command="{Binding PauseCommand}">
+                <Path Data="{StaticResource IconPause}" Width="11" Height="11" Stretch="Uniform"
+                      Fill="{StaticResource StudioAccentHoverBrush}" />
+              </Button>
+
+              <Button Classes="icon-btn" Width="24" Height="22" ToolTip.Tip="Stop and Reset to Start" Command="{Binding StopCommand}">
+                <Path Data="{StaticResource IconStop}" Width="9" Height="9" Stretch="Uniform"
+                      Fill="{StaticResource StudioTextSecondaryBrush}" />
+              </Button>
+              <Button Classes="icon-btn" Width="24" Height="22" ToolTip.Tip="Next Frame (Right Arrow)" Command="{Binding NextFrameCommand}">
+                <Path Data="{StaticResource IconNextFrame}" Width="10" Height="10" Stretch="Uniform"
+                      Fill="{StaticResource StudioTextSecondaryBrush}" />
+              </Button>
+              <Button Classes="icon-btn" Width="24" Height="22" ToolTip.Tip="Last Frame (End)" Command="{Binding LastFrameCommand}">
+                <Path Data="{StaticResource IconLastFrame}" Width="10" Height="10" Stretch="Uniform"
+                      Fill="{StaticResource StudioTextSecondaryBrush}" />
+              </Button>
+              <Border Width="1" Height="12" Background="{StaticResource StudioBorderBrush}" Margin="3,0" />
+              <ToggleButton Classes="tool-btn"
+                            Width="24" Height="22"
+                            IsChecked="{Binding IsLooping}"
+                            ToolTip.Tip="Toggle Loop Playback">
+                <Path Data="{StaticResource IconLoop}" Width="11" Height="11" Stretch="Uniform"
+                      Stroke="{StaticResource StudioTextSecondaryBrush}"
+                      StrokeThickness="1.35" />
+              </ToggleButton>
+            </StackPanel>
+          </Border>
+
+          <!-- Right: Expand All + Graph Editor Toggle -->
+          <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+            <Button Classes="icon-btn"
+                    ToolTip.Tip="Expand / Collapse All Layer Properties"
+                    Command="{Binding ToggleExpandAllLayersCommand}">
+              <Path Data="{StaticResource IconSliders}" Width="12" Height="12" Stretch="Uniform"
+                    Stroke="{StaticResource StudioTextSecondaryBrush}" StrokeThickness="1.35" />
+            </Button>
             <ToggleButton Classes="tool-btn"
-                          Width="78" Height="22"
+                          Width="94" Height="22"
                           IsChecked="{Binding IsGraphEditorVisible, Mode=TwoWay}"
-                          ToolTip.Tip="Toggle Graph Editor">
-              <TextBlock Text="Graph Editor" FontSize="10.5" />
-            </ToggleButton>
-
-            <Button Classes="icon-btn" ToolTip.Tip="Zoom Out Timeline" Command="{Binding ZoomOutTimelineCommand}">
-              <TextBlock Text="-" FontWeight="Bold" FontSize="12" />
-            </Button>
-            <Button Classes="icon-btn" ToolTip.Tip="Zoom In Timeline" Command="{Binding ZoomInTimelineCommand}">
-              <TextBlock Text="+" FontWeight="Bold" FontSize="12" />
-            </Button>
-          </StackPanel>
-
-          <!-- Playhead Scrubber + Timecode -->
-          <StackPanel Grid.Column="2"
-                      Orientation="Horizontal"
-                      Spacing="10"
-                      HorizontalAlignment="Center"
-                      VerticalAlignment="Center">
-            <TextBlock Text="{Binding TimecodeDisplay}"
-                       Classes="tabular-readout"
-                       Foreground="{StaticResource StudioAccentHoverBrush}" />
-            <Slider Width="160"
-                    Minimum="0"
-                    Maximum="{Binding DurationSeconds}"
-                    Value="{Binding CurrentTimeSeconds}"
-                    VerticalAlignment="Center"
-                    ToolTip.Tip="Scrub Playhead Time" />
-          </StackPanel>
-
-          <!-- Playback Controls -->
-          <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
-            <Button Classes="icon-btn" ToolTip.Tip="First Frame" Command="{Binding FirstFrameCommand}">
-              <Path Data="{StaticResource IconFirstFrame}" Width="11" Height="11" Stretch="Uniform"
-                    Fill="{StaticResource StudioTextSecondaryBrush}" />
-            </Button>
-            <Button Classes="icon-btn" ToolTip.Tip="Previous Frame" Command="{Binding PreviousFrameCommand}">
-              <Path Data="{StaticResource IconPrevFrame}" Width="11" Height="11" Stretch="Uniform"
-                    Fill="{StaticResource StudioTextSecondaryBrush}" />
-            </Button>
-            <Button Classes="icon-btn"
-                    ToolTip.Tip="Play"
-                    Command="{Binding PlayCommand}">
-              <Path Data="{StaticResource IconPlay}" Width="11" Height="11" Stretch="Uniform"
-                    Fill="{StaticResource StudioTextPrimaryBrush}" />
-            </Button>
-            <Button Classes="icon-btn"
-                    ToolTip.Tip="Pause"
-                    Command="{Binding PauseCommand}">
-              <Path Data="{StaticResource IconPause}" Width="11" Height="11" Stretch="Uniform"
-                    Fill="{StaticResource StudioAccentHoverBrush}" />
-            </Button>
-            <Button Classes="icon-btn" ToolTip.Tip="Stop (Reset to Start)" Command="{Binding StopCommand}">
-              <Path Data="{StaticResource IconStop}" Width="10" Height="10" Stretch="Uniform"
-                    Fill="{StaticResource StudioTextSecondaryBrush}" />
-            </Button>
-            <Button Classes="icon-btn" ToolTip.Tip="Next Frame" Command="{Binding NextFrameCommand}">
-              <Path Data="{StaticResource IconNextFrame}" Width="11" Height="11" Stretch="Uniform"
-                    Fill="{StaticResource StudioTextSecondaryBrush}" />
-            </Button>
-            <Button Classes="icon-btn" ToolTip.Tip="Last Frame" Command="{Binding LastFrameCommand}">
-              <Path Data="{StaticResource IconLastFrame}" Width="11" Height="11" Stretch="Uniform"
-                    Fill="{StaticResource StudioTextSecondaryBrush}" />
-            </Button>
-            <ToggleButton Classes="tool-btn"
-                          Width="26" Height="24"
-                          Margin="4,0,0,0"
-                          IsChecked="{Binding IsLooping}"
-                          ToolTip.Tip="Loop Playback">
-              <Path Data="{StaticResource IconLoop}" Width="12" Height="12" Stretch="Uniform"
-                    Stroke="{StaticResource StudioTextSecondaryBrush}"
-                    StrokeThickness="1.35" />
+                          ToolTip.Tip="Toggle Animation Graph Editor">
+              <StackPanel Orientation="Horizontal" Spacing="5">
+                <Path Data="{StaticResource IconGraph}" Width="11" Height="11" Stretch="Uniform"
+                      Stroke="{StaticResource StudioTextPrimaryBrush}" StrokeThickness="1.35" StrokeLineCap="Round" />
+                <TextBlock Text="Graph Editor" FontSize="10.5" VerticalAlignment="Center" />
+              </StackPanel>
             </ToggleButton>
           </StackPanel>
         </Grid>
       </Border>
 
-      <!-- Timeline Split Body -->
-      <Grid Grid.Row="1" ColumnDefinitions="420,Auto,*">
-        <!-- Left: Layer Columns + Expandable Property Sub-Tracks -->
-        <Grid Grid.Column="0" RowDefinitions="28,*">
-          <!-- Column Header -->
-          <Border Grid.Row="0"
-                  Background="{StaticResource StudioBgHeaderBrush}"
-                  BorderBrush="{StaticResource StudioBorderSubtleBrush}"
-                  BorderThickness="0,0,1,1"
-                  Padding="8,0">
-            <Grid ColumnDefinitions="22,22,22,12,20,22,*,70">
-              <TextBlock Text="Vis" FontSize="10" Foreground="{StaticResource StudioTextMutedBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
-              <TextBlock Grid.Column="1" Text="S" FontSize="10" Foreground="{StaticResource StudioTextMutedBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
-              <TextBlock Grid.Column="2" Text="L" FontSize="10" Foreground="{StaticResource StudioTextMutedBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
-              <TextBlock Grid.Column="5" Text="#" FontSize="10" Foreground="{StaticResource StudioTextMutedBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
-              <TextBlock Grid.Column="6" Text="Layer / Property" FontSize="10" Foreground="{StaticResource StudioTextMutedBrush}" VerticalAlignment="Center" Margin="4,0" />
-              <TextBlock Grid.Column="7" Text="Value / Mode" FontSize="10" Foreground="{StaticResource StudioTextMutedBrush}" VerticalAlignment="Center" />
-            </Grid>
-          </Border>
+      <!-- 2. Timeline Split Body -->
+      <Grid Grid.Row="1" ColumnDefinitions="408,Auto,*">
+        <!-- Left: Timecode/Search + Layer Columns + Expandable Property Sub-Tracks -->
+        <Grid Grid.Column="0" RowDefinitions="48,*">
+          <!-- Aligned 48px Left Header (26px Timecode+Search, 22px Column Labels) -->
+          <Grid Grid.Row="0" RowDefinitions="26,22">
+            <!-- AE-style Prominent Timecode + Layer Search -->
+            <Border Grid.Row="0"
+                    Background="{StaticResource StudioBgPanelBrush}"
+                    BorderBrush="{StaticResource StudioBorderSubtleBrush}"
+                    BorderThickness="0,0,1,1"
+                    Padding="8,0">
+              <Grid ColumnDefinitions="Auto,*,136">
+                <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                  <TextBlock Text="{Binding TimecodeDisplay}"
+                             Classes="tabular-readout"
+                             FontSize="12.5"
+                             FontWeight="SemiBold"
+                             Foreground="{StaticResource StudioTextPrimaryBrush}" />
+                  <TextBlock Text="{Binding FrameCounterDisplay}"
+                             Classes="tabular-readout"
+                             FontSize="9.5"
+                             Foreground="{StaticResource StudioTextMutedBrush}" />
+                </StackPanel>
 
-          <!-- Layer & Sub-Track Rows -->
+                <TextBox Grid.Column="2"
+                         Classes="studio-input"
+                         Height="20"
+                         MinHeight="20"
+                         Padding="6,1"
+                         FontSize="10.5"
+                         Watermark="Filter layers..."
+                         Text="{Binding LayerSearchQuery, Mode=TwoWay}" />
+              </Grid>
+            </Border>
+
+            <!-- Column Headers -->
+            <Border Grid.Row="1"
+                    Background="{StaticResource StudioBgHeaderBrush}"
+                    BorderBrush="{StaticResource StudioBorderSubtleBrush}"
+                    BorderThickness="0,0,1,1"
+                    Padding="8,0">
+              <Grid ColumnDefinitions="22,20,22,12,18,22,*,64">
+                <Path Grid.Column="0" Data="{StaticResource IconEye}" Width="10" Height="10" Stretch="Uniform"
+                      Stroke="{StaticResource StudioTextMutedBrush}" StrokeThickness="1.3" HorizontalAlignment="Center" VerticalAlignment="Center"
+                      ToolTip.Tip="Layer Visibility" />
+                <TextBlock Grid.Column="1" Text="S" FontSize="9.5" FontWeight="SemiBold" Foreground="{StaticResource StudioTextMutedBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" ToolTip.Tip="Solo" />
+                <Path Grid.Column="2" Data="{StaticResource IconLock}" Width="9.5" Height="9.5" Stretch="Uniform"
+                      Stroke="{StaticResource StudioTextMutedBrush}" StrokeThickness="1.3" HorizontalAlignment="Center" VerticalAlignment="Center"
+                      ToolTip.Tip="Lock Layer" />
+                <TextBlock Grid.Column="5" Text="#" FontSize="9.5" Foreground="{StaticResource StudioTextMutedBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="6" Text="Layer / Property" FontSize="9.5" Foreground="{StaticResource StudioTextMutedBrush}" VerticalAlignment="Center" Margin="4,0" />
+                <TextBlock Grid.Column="7" Text="Mode" FontSize="9.5" Foreground="{StaticResource StudioTextMutedBrush}" VerticalAlignment="Center" HorizontalAlignment="Right" />
+              </Grid>
+            </Border>
+          </Grid>
+
+          <!-- Layer & Sub-Track Rows (neutral blue selection, drag-to-reorder) -->
           <ListBox Grid.Row="1"
                    x:Name="LeftLayersList"
+                   Classes="studio-list"
                    ItemsSource="{Binding Layers}"
                    SelectedItem="{Binding SelectedLayer, Mode=TwoWay}"
                    Background="{StaticResource StudioBgPanelBrush}"
@@ -206,19 +258,31 @@
                 <StackPanel>
                   <!-- Layer Row (32px) -->
                   <Border Height="32"
+                          Background="Transparent"
                           BorderBrush="{StaticResource StudioBorderSubtleBrush}"
                           BorderThickness="0,0,0,1"
-                          Padding="8,0">
+                          Padding="8,0"
+                          PointerPressed="OnLayerRowPointerPressed"
+                          PointerMoved="OnLayerRowPointerMoved"
+                          PointerReleased="OnLayerRowPointerReleased">
                     <Border.ContextMenu>
                       <ContextMenu>
                         <MenuItem Header="Rename"
                                   Command="{Binding #TimelineRoot.((vm:TimelinePanelViewModel)DataContext).BeginRenameLayerCommand}"
                                   CommandParameter="{Binding}" />
                         <MenuItem Header="Duplicate"
+                                  InputGesture="Ctrl+D"
                                   Command="{Binding #TimelineRoot.((vm:TimelinePanelViewModel)DataContext).DuplicateLayerCommand}"
                                   CommandParameter="{Binding}" />
-                        <MenuItem Header="Delete"
-                                  Command="{Binding #TimelineRoot.((vm:TimelinePanelViewModel)DataContext).RemoveLayerCommand}"
+                        <Separator />
+                        <MenuItem Header="Expand / Collapse Properties"
+                                  Command="{Binding #TimelineRoot.((vm:TimelinePanelViewModel)DataContext).ToggleLayerExpandCommand}"
+                                  CommandParameter="{Binding}" />
+                        <MenuItem Header="Toggle Visibility"
+                                  Command="{Binding #TimelineRoot.((vm:TimelinePanelViewModel)DataContext).ToggleLayerVisibilityCommand}"
+                                  CommandParameter="{Binding}" />
+                        <MenuItem Header="Toggle Lock"
+                                  Command="{Binding #TimelineRoot.((vm:TimelinePanelViewModel)DataContext).ToggleLayerLockCommand}"
                                   CommandParameter="{Binding}" />
                         <Separator />
                         <MenuItem Header="Move Up"
@@ -227,9 +291,15 @@
                         <MenuItem Header="Move Down"
                                   Command="{Binding #TimelineRoot.((vm:TimelinePanelViewModel)DataContext).MoveLayerDownCommand}"
                                   CommandParameter="{Binding}" />
+                        <Separator />
+                        <MenuItem Header="Delete Layer"
+                                  InputGesture="Delete"
+                                  Command="{Binding #TimelineRoot.((vm:TimelinePanelViewModel)DataContext).RemoveLayerCommand}"
+                                  CommandParameter="{Binding}" />
                       </ContextMenu>
                     </Border.ContextMenu>
-                    <Grid ColumnDefinitions="22,22,22,12,20,22,*,70">
+
+                    <Grid ColumnDefinitions="22,20,22,12,18,22,*,64">
                       <ToggleButton Grid.Column="0"
                                     Classes="tool-btn"
                                     Width="20" Height="20"
@@ -242,10 +312,10 @@
                       </ToggleButton>
                       <ToggleButton Grid.Column="1"
                                     Classes="tool-btn"
-                                    Width="20" Height="20"
+                                    Width="18" Height="20"
                                     IsChecked="{Binding IsSolo, Mode=TwoWay}"
                                     ToolTip.Tip="Solo Layer">
-                        <TextBlock Text="S" FontSize="10" FontWeight="SemiBold" />
+                        <TextBlock Text="S" FontSize="9.5" FontWeight="SemiBold" />
                       </ToggleButton>
                       <ToggleButton Grid.Column="2"
                                     Classes="tool-btn"
@@ -257,8 +327,9 @@
                         <Path Data="{StaticResource IconLock}" Width="10" Height="10" Stretch="Uniform"
                               Stroke="{StaticResource StudioTextSecondaryBrush}" StrokeThickness="1.3" />
                       </ToggleButton>
+                      <!-- AE Label Color Pill -->
                       <Border Grid.Column="3"
-                              Width="8" Height="16"
+                              Width="6" Height="18"
                               CornerRadius="2"
                               Background="{Binding LabelColor, Converter={x:Static conv:HexToBrushConverter.Instance}}"
                               VerticalAlignment="Center"
@@ -267,7 +338,7 @@
                       <Button Grid.Column="4"
                               Classes="icon-btn"
                               Width="18" Height="18"
-                              ToolTip.Tip="Expand / Collapse Transform Properties"
+                              ToolTip.Tip="Expand / Collapse Properties &amp; Keyframes"
                               Command="{Binding #TimelineRoot.((vm:TimelinePanelViewModel)DataContext).ToggleLayerExpandCommand}"
                               CommandParameter="{Binding}">
                         <Grid>
@@ -285,46 +356,48 @@
                                  FontSize="10.5"
                                  Foreground="{StaticResource StudioTextMutedBrush}"
                                  HorizontalAlignment="Center" />
-                    <StackPanel Grid.Column="6" Orientation="Horizontal" Spacing="4" Margin="4,0" VerticalAlignment="Center"
-                                DoubleTapped="OnLayerNameDoubleTapped">
-                      <TextBlock Text="{Binding Name}"
-                                 FontSize="11.5"
-                                 Foreground="{StaticResource StudioTextPrimaryBrush}"
-                                 TextTrimming="CharacterEllipsis"
-                                 IsVisible="{Binding !IsRenaming}" />
-                      <Border IsVisible="{Binding IsMissingMedia}" Background="#3B181A" CornerRadius="2" Padding="3,0">
-                        <TextBlock Text="MISSING" FontSize="8.5" FontWeight="Bold" Foreground="#F87171" />
-                      </Border>
-                      <TextBox Classes="studio-input"
-                               Height="22"
-                               MinHeight="22"
-                               Padding="4,1"
-                               FontSize="11"
-                               Text="{Binding EditableName, Mode=TwoWay}"
-                               IsVisible="{Binding IsRenaming}"
-                               PropertyChanged="OnRenameBoxPropertyChanged"
-                               KeyDown="OnRenameBoxKeyDown"
-                               LostFocus="OnRenameBoxLostFocus" />
-                    </StackPanel>
+                      <StackPanel Grid.Column="6" Orientation="Horizontal" Spacing="5" Margin="4,0" VerticalAlignment="Center"
+                                  DoubleTapped="OnLayerNameDoubleTapped">
+                        <TextBlock Text="{Binding Name}"
+                                   FontSize="11.5"
+                                   FontWeight="Medium"
+                                   Foreground="{StaticResource StudioTextPrimaryBrush}"
+                                   TextTrimming="CharacterEllipsis"
+                                   IsVisible="{Binding !IsRenaming}" />
+                        <Border IsVisible="{Binding IsMissingMedia}" Background="{StaticResource StudioDangerSoftBrush}" CornerRadius="2" Padding="3,0">
+                          <TextBlock Text="MISSING" FontSize="8.5" FontWeight="Bold" Foreground="{StaticResource StudioDangerBrush}" />
+                        </Border>
+                        <TextBox Classes="studio-input"
+                                 Height="22"
+                                 MinHeight="22"
+                                 Padding="4,1"
+                                 FontSize="11"
+                                 Text="{Binding EditableName, Mode=TwoWay}"
+                                 IsVisible="{Binding IsRenaming}"
+                                 PropertyChanged="OnRenameBoxPropertyChanged"
+                                 KeyDown="OnRenameBoxKeyDown"
+                                 LostFocus="OnRenameBoxLostFocus" />
+                      </StackPanel>
                       <TextBlock Grid.Column="7"
                                  Text="{Binding BlendMode}"
-                                 FontSize="10.5"
-                                 Foreground="{StaticResource StudioTextSecondaryBrush}"
+                                 FontSize="10"
+                                 Foreground="{StaticResource StudioTextMutedBrush}"
+                                 HorizontalAlignment="Right"
                                  VerticalAlignment="Center" />
                     </Grid>
                   </Border>
 
-                  <!-- Expandable Property Sub-Tracks Labels (6 x 24px) -->
+                  <!-- Expandable Property Sub-Tracks Labels (24px each) -->
                   <ItemsControl ItemsSource="{Binding PropertyTracks}"
                                 IsVisible="{Binding IsExpanded}">
                     <ItemsControl.ItemTemplate>
                       <DataTemplate x:DataType="models:TimelinePropertyTrackItem">
                         <Border Height="24"
-                                Background="#17171C"
+                                Background="{StaticResource StudioBgCanvasBrush}"
                                 BorderBrush="{StaticResource StudioBorderSubtleBrush}"
                                 BorderThickness="0,0,0,1"
                                 Padding="24,0,8,0">
-                          <Grid ColumnDefinitions="Auto,*,70">
+                          <Grid ColumnDefinitions="Auto,*,68">
                             <!-- Keyframe Nav & Toggle -->
                             <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="1" VerticalAlignment="Center" Margin="0,0,6,0">
                               <Button Classes="icon-btn" Width="14" Height="18"
@@ -334,7 +407,7 @@
                                 <Path Data="{StaticResource IconPrevFrame}" Width="6" Height="6" Stretch="Uniform" Fill="{StaticResource StudioTextMutedBrush}" />
                               </Button>
                               <ToggleButton Classes="tool-btn" Width="18" Height="18"
-                                            ToolTip.Tip="Toggle Keyframe at Playhead"
+                                            ToolTip.Tip="Add / Remove Keyframe at Playhead"
                                             IsChecked="{Binding HasKeyframeAtPlayhead, Mode=OneWay}"
                                             Command="{Binding #TimelineRoot.((vm:TimelinePanelViewModel)DataContext).TogglePropertyKeyframeCommand}"
                                             CommandParameter="{Binding}">
@@ -366,14 +439,16 @@
                               <TextBlock Text="{Binding DisplayName}"
                                          FontSize="10.5"
                                          Foreground="{StaticResource StudioTextSecondaryBrush}"
+                                         TextTrimming="CharacterEllipsis"
                                          VerticalAlignment="Center" />
                             </Button>
 
                             <TextBlock Grid.Column="2"
                                        Text="{Binding FormattedValue}"
                                        Classes="tabular-readout"
-                                       FontSize="10.5"
-                                       Foreground="{StaticResource StudioAccentHoverBrush}"
+                                       FontSize="10"
+                                       HorizontalAlignment="Right"
+                                       Foreground="{StaticResource StudioTextPrimaryBrush}"
                                        VerticalAlignment="Center" />
                           </Grid>
                         </Border>
@@ -388,18 +463,20 @@
 
         <GridSplitter Grid.Column="1" Classes="studio-splitter-v" />
 
-        <!-- Right: Time Ruler & Layer Tracks (or Graph Editor) -->
+        <!-- Right: Time Ruler, Work Area, Layer Tracks (or Graph Editor) -->
         <Grid Grid.Column="2">
           <Grid IsVisible="{Binding !IsGraphEditorVisible}"
-                RowDefinitions="28,*">
-            <!-- Pinned Time Ruler (syncs horizontally with TracksScrollViewer) -->
+                RowDefinitions="48,*">
+            <!-- Pinned 48px Ruler + Work Area Strip (syncs horizontally with TracksScrollViewer) -->
             <ScrollViewer Grid.Row="0"
                           x:Name="RulerScrollViewer"
                           HorizontalScrollBarVisibility="Hidden"
                           VerticalScrollBarVisibility="Disabled"
                           Background="{StaticResource StudioBgHeaderBrush}">
-              <Grid Width="{Binding TimelineWidthPx}" HorizontalAlignment="Left">
-                <Border x:Name="RulerSurface"
+              <Grid Width="{Binding TimelineWidthPx}" HorizontalAlignment="Left" RowDefinitions="34,14">
+                <!-- Interactive Time Ruler (34px) -->
+                <Border Grid.Row="0"
+                        x:Name="RulerSurface"
                         Background="{StaticResource StudioBgHeaderBrush}"
                         BorderBrush="{StaticResource StudioBorderSubtleBrush}"
                         BorderThickness="0,0,0,1"
@@ -421,275 +498,411 @@
                     </ItemsControl.Styles>
                     <ItemsControl.ItemTemplate>
                       <DataTemplate x:DataType="vm:TimeRulerTick">
-                        <StackPanel Orientation="Vertical" Margin="0,4,0,0">
+                        <Grid Height="34">
                           <TextBlock Text="{Binding Label}"
+                                     IsVisible="{Binding IsMajor}"
                                      FontFamily="Cascadia Mono, Consolas, monospace"
-                                     FontSize="10"
-                                     Foreground="{StaticResource StudioTextMutedBrush}"
-                                     Margin="4,0,0,2" />
-                          <Border Width="1" Height="8" Background="{StaticResource StudioBorderBrush}" HorizontalAlignment="Left" />
-                        </StackPanel>
+                                     FontSize="9.5"
+                                     Foreground="{StaticResource StudioTextSecondaryBrush}"
+                                     Margin="7,4,0,0"
+                                     VerticalAlignment="Top" />
+                          <!-- Major tick mark -->
+                          <Border Width="1" Height="10"
+                                  IsVisible="{Binding IsMajor}"
+                                  Background="{StaticResource StudioTextMutedBrush}"
+                                  HorizontalAlignment="Left"
+                                  VerticalAlignment="Bottom" />
+                          <!-- Minor sub-tick mark -->
+                          <Border Width="1" Height="5"
+                                  IsVisible="{Binding !IsMajor}"
+                                  Background="{StaticResource StudioBorderBrush}"
+                                  HorizontalAlignment="Left"
+                                  VerticalAlignment="Bottom" />
+                        </Grid>
                       </DataTemplate>
                     </ItemsControl.ItemTemplate>
                   </ItemsControl>
                 </Border>
 
-                <!-- Playhead Cap -->
-                <Grid IsHitTestVisible="False" HorizontalAlignment="Left" VerticalAlignment="Stretch" RowDefinitions="Auto,*">
+                <!-- AE-style Work Area & Cache Strip (14px) -->
+                <Border Grid.Row="1"
+                        Background="{StaticResource StudioBgPanelBrush}"
+                        BorderBrush="{StaticResource StudioBorderSubtleBrush}"
+                        BorderThickness="0,0,0,1">
+                  <Grid>
+                    <!-- Work Area Span -->
+                    <Border Height="6"
+                            VerticalAlignment="Center"
+                            Background="{StaticResource StudioWorkAreaBrush}"
+                            CornerRadius="2"
+                            Margin="0,0,48,0" />
+                    <!-- Subtle Green Cache Readiness Line -->
+                    <Border Height="2"
+                            VerticalAlignment="Bottom"
+                            Background="{StaticResource StudioCacheBarBrush}"
+                            Opacity="0.65"
+                            Margin="0,0,48,0" />
+                  </Grid>
+                </Border>
+
+                <!-- Refined Unobtrusive Playhead Cap & Hairline -->
+                <Grid Grid.RowSpan="2" IsHitTestVisible="False" HorizontalAlignment="Left" VerticalAlignment="Stretch" RowDefinitions="Auto,*">
                   <Grid.RenderTransform>
                     <TranslateTransform X="{Binding PlayheadLeftPx}" />
                   </Grid.RenderTransform>
-                  <Border Grid.Row="0" Width="11" Height="10" Margin="-5,0,0,0" CornerRadius="1,1,3,3"
-                          Background="{StaticResource StudioPlayheadBrush}" />
-                  <Border Grid.Row="1" Width="1.5" HorizontalAlignment="Left" VerticalAlignment="Stretch"
+                  <Path Grid.Row="0"
+                        Data="M 0,0 L 9,0 L 9,7 L 4.5,11 L 0,7 Z"
+                        Margin="-4.5,0,0,0"
+                        Fill="{StaticResource StudioPlayheadBrush}" />
+                  <Border Grid.Row="1" Width="1" HorizontalAlignment="Left" VerticalAlignment="Stretch"
                           Background="{StaticResource StudioPlayheadBrush}" />
                 </Grid>
               </Grid>
             </ScrollViewer>
 
-            <!-- Scrollable Layer Track Bars & Sub-Tracks (supports dropping Audio/Media) -->
-            <ScrollViewer Grid.Row="1"
-                          x:Name="TracksScrollViewer"
-                          DragDrop.AllowDrop="True"
-                          HorizontalScrollBarVisibility="Auto"
-                          VerticalScrollBarVisibility="Auto"
-                          Background="{StaticResource StudioBgCanvasBrush}"
-                          PointerMoved="OnTracksPointerMoved"
-                          PointerReleased="OnTracksPointerReleased"
-                          PointerCaptureLost="OnTracksPointerCaptureLost">
-              <Grid Width="{Binding TimelineWidthPx}" HorizontalAlignment="Left" Background="Transparent">
-                <!-- Layer Track Bars & Expandable Property Sub-Tracks -->
-                <ListBox x:Name="RightTracksList"
-                         ItemsSource="{Binding Layers}"
-                       SelectedItem="{Binding SelectedLayer, Mode=TwoWay}"
-                       Background="Transparent"
-                       BorderThickness="0"
-                       Padding="0"
-                       ScrollViewer.VerticalScrollBarVisibility="Disabled"
-                       ScrollViewer.HorizontalScrollBarVisibility="Disabled">
-                <ListBox.Styles>
-                  <Style Selector="ListBoxItem">
-                    <Setter Property="Padding" Value="0" />
-                    <Setter Property="MinHeight" Value="32" />
-                  </Style>
-                </ListBox.Styles>
-                <ListBox.ItemTemplate>
-                  <DataTemplate x:DataType="models:TimelineLayerItem">
-                    <StackPanel>
-                      <!-- Layer Bar Row (32px) -->
-                      <Border Height="32"
-                              BorderBrush="{StaticResource StudioBorderSubtleBrush}"
-                              BorderThickness="0,0,0,1">
-                        <Border.ContextMenu>
-                          <ContextMenu>
-                            <MenuItem Header="Rename"
-                                      Command="{Binding #TimelineRoot.((vm:TimelinePanelViewModel)DataContext).BeginRenameLayerCommand}"
-                                      CommandParameter="{Binding}" />
-                            <MenuItem Header="Duplicate"
-                                      Command="{Binding #TimelineRoot.((vm:TimelinePanelViewModel)DataContext).DuplicateLayerCommand}"
-                                      CommandParameter="{Binding}" />
-                            <MenuItem Header="Delete"
-                                      Command="{Binding #TimelineRoot.((vm:TimelinePanelViewModel)DataContext).RemoveLayerCommand}"
-                                      CommandParameter="{Binding}" />
-                            <Separator />
-                            <MenuItem Header="Move Up"
-                                      Command="{Binding #TimelineRoot.((vm:TimelinePanelViewModel)DataContext).MoveLayerUpCommand}"
-                                      CommandParameter="{Binding}" />
-                            <MenuItem Header="Move Down"
-                                      Command="{Binding #TimelineRoot.((vm:TimelinePanelViewModel)DataContext).MoveLayerDownCommand}"
-                                      CommandParameter="{Binding}" />
-                          </ContextMenu>
-                        </Border.ContextMenu>
-                        <Canvas ClipToBounds="True">
-                          <!-- Clickable Colored Layer Bar -->
-                          <Button Canvas.Left="{Binding BarLeftPx}"
-                                  Canvas.Top="6"
-                                  Width="{Binding BarWidthPx}"
-                                  Height="20"
-                                  Padding="0"
-                                  BorderThickness="0"
-                                  Background="Transparent"
-                                  Cursor="Hand"
-                                  Command="{Binding #TimelineRoot.((vm:TimelinePanelViewModel)DataContext).SelectLayerCommand}"
-                                  CommandParameter="{Binding}">
-                            <Border Width="{Binding BarWidthPx}"
-                                    Height="20"
-                                    CornerRadius="2"
-                                    Opacity="0.86"
-                                    Background="{Binding LabelColor, Converter={x:Static conv:HexToBrushConverter.Instance}}"
-                                    BorderBrush="#44FFFFFF"
-                                    BorderThickness="1">
-                              <Grid>
-                                <Polyline Points="{Binding WaveformPoints}"
-                                          Stroke="#E9D5FF"
-                                          StrokeThickness="1"
-                                          IsVisible="{Binding HasWaveform}"
-                                          Opacity="0.85"
-                                          IsHitTestVisible="False" />
-                                <TextBlock Text="{Binding Name}"
-                                           FontSize="10.5"
-                                           FontWeight="Medium"
-                                           Foreground="#FFFFFF"
-                                           Margin="6,0"
-                                           VerticalAlignment="Center"
-                                           TextTrimming="CharacterEllipsis" />
-                              </Grid>
-                            </Border>
-                          </Button>
+            <!-- Scrollable Layer Track Bars & Sub-Tracks -->
+            <Grid Grid.Row="1">
+              <ScrollViewer x:Name="TracksScrollViewer"
+                            DragDrop.AllowDrop="True"
+                            HorizontalScrollBarVisibility="Auto"
+                            VerticalScrollBarVisibility="Auto"
+                            Background="{StaticResource StudioBgCanvasBrush}"
+                            PointerWheelChanged="OnTracksPointerWheelChanged"
+                            PointerMoved="OnTracksPointerMoved"
+                            PointerReleased="OnTracksPointerReleased"
+                            PointerCaptureLost="OnTracksPointerCaptureLost">
+                <Grid Width="{Binding TimelineWidthPx}" HorizontalAlignment="Left" Background="Transparent">
+                  <!-- Subtle Vertical Time Gridlines -->
+                  <ItemsControl ItemsSource="{Binding MajorGridTicks}" IsHitTestVisible="False">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate>
+                        <Canvas />
+                      </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.Styles>
+                      <Style Selector="ContentPresenter" x:DataType="vm:TimeRulerTick">
+                        <Setter Property="Canvas.Left" Value="{Binding LeftPx}" />
+                        <Setter Property="Canvas.Top" Value="0" />
+                      </Style>
+                    </ItemsControl.Styles>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:TimeRulerTick">
+                        <Border Width="1" Height="1600" Background="#22262C" />
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
 
-                          <!-- Summary Keyframe Markers when layer row shown -->
-                          <ItemsControl ItemsSource="{Binding Keyframes}"
-                                        Canvas.Left="0"
-                                        Canvas.Top="0"
-                                        Width="4000"
-                                        Height="32">
-                            <ItemsControl.ItemsPanel>
-                              <ItemsPanelTemplate>
-                                <Canvas />
-                              </ItemsPanelTemplate>
-                            </ItemsControl.ItemsPanel>
-                            <ItemsControl.Styles>
-                              <Style Selector="ContentPresenter" x:DataType="models:KeyframeMarker">
-                                <Setter Property="Canvas.Left" Value="{Binding LeftPx}" />
-                                <Setter Property="Canvas.Top" Value="8" />
-                              </Style>
-                            </ItemsControl.Styles>
-                            <ItemsControl.ItemTemplate>
-                              <DataTemplate x:DataType="models:KeyframeMarker">
-                                <Button Width="16"
-                                        Height="16"
-                                        Padding="2"
-                                        Margin="-8,0,0,0"
-                                        Background="Transparent"
-                                        BorderThickness="0"
-                                        Cursor="SizeWestEast"
-                                        Command="{Binding #TimelineRoot.((vm:TimelinePanelViewModel)DataContext).SelectKeyframeCommand}"
-                                        CommandParameter="{Binding}"
-                                        PointerPressed="OnKeyframePointerPressed"
-                                        ToolTip.Tip="{Binding ToolTipText}">
+                  <!-- Layer Track Bars & Expandable Property Sub-Tracks -->
+                  <ListBox x:Name="RightTracksList"
+                           Classes="studio-list"
+                           ItemsSource="{Binding Layers}"
+                           SelectedItem="{Binding SelectedLayer, Mode=TwoWay}"
+                           Background="Transparent"
+                           BorderThickness="0"
+                           Padding="0"
+                           ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                           ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                    <ListBox.Styles>
+                      <Style Selector="ListBoxItem">
+                        <Setter Property="Padding" Value="0" />
+                        <Setter Property="MinHeight" Value="32" />
+                      </Style>
+                    </ListBox.Styles>
+                    <ListBox.ItemTemplate>
+                      <DataTemplate x:DataType="models:TimelineLayerItem">
+                        <StackPanel>
+                          <!-- Layer Bar Row (32px) -->
+                          <Border Height="32"
+                                  BorderBrush="{StaticResource StudioBorderSubtleBrush}"
+                                  BorderThickness="0,0,0,1">
+                            <Border.ContextMenu>
+                              <ContextMenu>
+                                <MenuItem Header="Rename"
+                                          Command="{Binding #TimelineRoot.((vm:TimelinePanelViewModel)DataContext).BeginRenameLayerCommand}"
+                                          CommandParameter="{Binding}" />
+                                <MenuItem Header="Duplicate"
+                                          InputGesture="Ctrl+D"
+                                          Command="{Binding #TimelineRoot.((vm:TimelinePanelViewModel)DataContext).DuplicateLayerCommand}"
+                                          CommandParameter="{Binding}" />
+                                <Separator />
+                                <MenuItem Header="Expand / Collapse Properties"
+                                          Command="{Binding #TimelineRoot.((vm:TimelinePanelViewModel)DataContext).ToggleLayerExpandCommand}"
+                                          CommandParameter="{Binding}" />
+                                <MenuItem Header="Move Up"
+                                          Command="{Binding #TimelineRoot.((vm:TimelinePanelViewModel)DataContext).MoveLayerUpCommand}"
+                                          CommandParameter="{Binding}" />
+                                <MenuItem Header="Move Down"
+                                          Command="{Binding #TimelineRoot.((vm:TimelinePanelViewModel)DataContext).MoveLayerDownCommand}"
+                                          CommandParameter="{Binding}" />
+                                <Separator />
+                                <MenuItem Header="Delete Layer"
+                                          InputGesture="Delete"
+                                          Command="{Binding #TimelineRoot.((vm:TimelinePanelViewModel)DataContext).RemoveLayerCommand}"
+                                          CommandParameter="{Binding}" />
+                              </ContextMenu>
+                            </Border.ContextMenu>
+                            <Canvas ClipToBounds="True">
+                              <!-- Sleek Colored Layer Bar (22px tall) -->
+                              <Button Canvas.Left="{Binding BarLeftPx}"
+                                      Canvas.Top="5"
+                                      Width="{Binding BarWidthPx}"
+                                      Height="22"
+                                      Padding="0"
+                                      BorderThickness="0"
+                                      Background="Transparent"
+                                      Cursor="Hand"
+                                      Command="{Binding #TimelineRoot.((vm:TimelinePanelViewModel)DataContext).SelectLayerCommand}"
+                                      CommandParameter="{Binding}">
+                                <Border Width="{Binding BarWidthPx}"
+                                        Height="22"
+                                        CornerRadius="3"
+                                        Opacity="0.82"
+                                        Background="{Binding LabelColor, Converter={x:Static conv:HexToBrushConverter.Instance}}"
+                                        BorderBrush="#28FFFFFF"
+                                        BorderThickness="1">
                                   <Grid>
-                                    <Path Data="{StaticResource IconKeyframe}"
-                                          Width="10" Height="10" Stretch="Uniform"
-                                          Fill="{StaticResource StudioKeyframeBrush}"
-                                          Stroke="#121215" StrokeThickness="1"
-                                          IsVisible="{Binding !IsSelected}" />
-                                    <Path Data="{StaticResource IconKeyframe}"
-                                          Width="11" Height="11" Stretch="Uniform"
-                                          Fill="{StaticResource StudioAccentHoverBrush}"
-                                          Stroke="#FFFFFF" StrokeThickness="1.3"
-                                          IsVisible="{Binding IsSelected}" />
+                                    <!-- Subtle Trim Handle Caps -->
+                                    <Border Width="3" HorizontalAlignment="Left" Background="#55FFFFFF" CornerRadius="2,0,0,2" IsHitTestVisible="False" />
+                                    <Border Width="3" HorizontalAlignment="Right" Background="#55FFFFFF" CornerRadius="0,2,2,0" IsHitTestVisible="False" />
+                                    <Polyline Points="{Binding WaveformPoints}"
+                                              Stroke="#F3E8FF"
+                                              StrokeThickness="1"
+                                              IsVisible="{Binding HasWaveform}"
+                                              Opacity="0.85"
+                                              IsHitTestVisible="False" />
+                                    <TextBlock Text="{Binding Name}"
+                                               FontSize="10.5"
+                                               FontWeight="SemiBold"
+                                               Foreground="#FFFFFF"
+                                               Margin="8,0"
+                                               VerticalAlignment="Center"
+                                               TextTrimming="CharacterEllipsis" />
                                   </Grid>
-                                </Button>
+                                </Border>
+                              </Button>
+
+                              <!-- Summary Keyframe Markers on Layer Row -->
+                              <ItemsControl ItemsSource="{Binding Keyframes}"
+                                            Canvas.Left="0"
+                                            Canvas.Top="0"
+                                            Width="{Binding #TimelineRoot.((vm:TimelinePanelViewModel)DataContext).TimelineWidthPx}"
+                                            Height="32">
+                                <ItemsControl.ItemsPanel>
+                                  <ItemsPanelTemplate>
+                                    <Canvas />
+                                  </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.Styles>
+                                  <Style Selector="ContentPresenter" x:DataType="models:KeyframeMarker">
+                                    <Setter Property="Canvas.Left" Value="{Binding LeftPx}" />
+                                    <Setter Property="Canvas.Top" Value="8" />
+                                  </Style>
+                                </ItemsControl.Styles>
+                                <ItemsControl.ItemTemplate>
+                                  <DataTemplate x:DataType="models:KeyframeMarker">
+                                    <Button Width="16"
+                                            Height="16"
+                                            Padding="2"
+                                            Margin="-8,0,0,0"
+                                            Background="Transparent"
+                                            BorderThickness="0"
+                                            Cursor="SizeWestEast"
+                                            Command="{Binding #TimelineRoot.((vm:TimelinePanelViewModel)DataContext).SelectKeyframeCommand}"
+                                            CommandParameter="{Binding}"
+                                            PointerPressed="OnKeyframePointerPressed"
+                                            ToolTip.Tip="{Binding ToolTipText}">
+                                      <Grid>
+                                        <Path Data="{StaticResource IconKeyframe}"
+                                              Width="10" Height="10" Stretch="Uniform"
+                                              Fill="{StaticResource StudioKeyframeBrush}"
+                                              Stroke="#101012" StrokeThickness="1.1"
+                                              IsVisible="{Binding !IsSelected}" />
+                                        <Path Data="{StaticResource IconKeyframe}"
+                                              Width="11" Height="11" Stretch="Uniform"
+                                              Fill="{StaticResource StudioAccentHoverBrush}"
+                                              Stroke="#FFFFFF" StrokeThickness="1.3"
+                                              IsVisible="{Binding IsSelected}" />
+                                      </Grid>
+                                    </Button>
+                                  </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                              </ItemsControl>
+                            </Canvas>
+                          </Border>
+
+                          <!-- Expandable Property Sub-Track Lanes (24px each) -->
+                          <ItemsControl ItemsSource="{Binding PropertyTracks}"
+                                        IsVisible="{Binding IsExpanded}">
+                            <ItemsControl.ItemTemplate>
+                              <DataTemplate x:DataType="models:TimelinePropertyTrackItem">
+                                <Border Height="24"
+                                        Background="#1A1D22"
+                                        BorderBrush="{StaticResource StudioBorderSubtleBrush}"
+                                        BorderThickness="0,0,0,1"
+                                        Cursor="Cross"
+                                        PointerPressed="OnPropertyTrackPointerPressed">
+                                  <Border.ContextMenu>
+                                    <ContextMenu>
+                                      <MenuItem Header="Add Keyframe Here"
+                                                Click="OnContextAddKeyframeHereClick" />
+                                      <MenuItem Header="Add Keyframe at Playhead"
+                                                Command="{Binding #TimelineRoot.((vm:TimelinePanelViewModel)DataContext).AddKeyframeOnTrackAtPlayheadCommand}"
+                                                CommandParameter="{Binding}" />
+                                      <MenuItem Header="Open in Graph Editor"
+                                                Command="{Binding #TimelineRoot.((vm:TimelinePanelViewModel)DataContext).OpenTrackInGraphEditorCommand}"
+                                                CommandParameter="{Binding}" />
+                                    </ContextMenu>
+                                  </Border.ContextMenu>
+                                  <Canvas ClipToBounds="True">
+                                    <ItemsControl ItemsSource="{Binding Keyframes}"
+                                                  Canvas.Left="0"
+                                                  Canvas.Top="0"
+                                                  Width="{Binding #TimelineRoot.((vm:TimelinePanelViewModel)DataContext).TimelineWidthPx}"
+                                                  Height="24">
+                                      <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                          <Canvas />
+                                        </ItemsPanelTemplate>
+                                      </ItemsControl.ItemsPanel>
+                                      <ItemsControl.Styles>
+                                        <Style Selector="ContentPresenter" x:DataType="models:KeyframeMarker">
+                                          <Setter Property="Canvas.Left" Value="{Binding LeftPx}" />
+                                          <Setter Property="Canvas.Top" Value="4" />
+                                        </Style>
+                                      </ItemsControl.Styles>
+                                      <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="models:KeyframeMarker">
+                                          <Button Width="16"
+                                                  Height="16"
+                                                  Padding="2"
+                                                  Margin="-8,0,0,0"
+                                                  Background="Transparent"
+                                                  BorderThickness="0"
+                                                  Cursor="SizeWestEast"
+                                                  Command="{Binding #TimelineRoot.((vm:TimelinePanelViewModel)DataContext).SelectKeyframeCommand}"
+                                                  CommandParameter="{Binding}"
+                                                  PointerPressed="OnKeyframePointerPressed"
+                                                  ToolTip.Tip="{Binding ToolTipText}">
+                                            <Grid>
+                                              <Path Data="{StaticResource IconKeyframe}"
+                                                    Width="10" Height="10" Stretch="Uniform"
+                                                    Fill="{StaticResource StudioKeyframeBrush}"
+                                                    Stroke="#101012" StrokeThickness="1.1"
+                                                    IsVisible="{Binding !IsSelected}" />
+                                              <Path Data="{StaticResource IconKeyframe}"
+                                                    Width="11" Height="11" Stretch="Uniform"
+                                                    Fill="{StaticResource StudioAccentHoverBrush}"
+                                                    Stroke="#FFFFFF" StrokeThickness="1.3"
+                                                    IsVisible="{Binding IsSelected}" />
+                                            </Grid>
+                                          </Button>
+                                        </DataTemplate>
+                                      </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                  </Canvas>
+                                </Border>
                               </DataTemplate>
                             </ItemsControl.ItemTemplate>
                           </ItemsControl>
-                        </Canvas>
-                      </Border>
+                        </StackPanel>
+                      </DataTemplate>
+                    </ListBox.ItemTemplate>
+                  </ListBox>
 
-                      <!-- Expandable Property Sub-Track Lanes (6 x 24px) -->
-                      <ItemsControl ItemsSource="{Binding PropertyTracks}"
-                                    IsVisible="{Binding IsExpanded}">
-                        <ItemsControl.ItemTemplate>
-                          <DataTemplate x:DataType="models:TimelinePropertyTrackItem">
-                            <Border Height="24"
-                                    Background="#151519"
-                                    BorderBrush="{StaticResource StudioBorderSubtleBrush}"
-                                    BorderThickness="0,0,0,1"
-                                    Cursor="Cross"
-                                    PointerPressed="OnPropertyTrackPointerPressed">
-                              <Border.ContextMenu>
-                                <ContextMenu>
-                                  <MenuItem Header="Add Keyframe Here"
-                                            Click="OnContextAddKeyframeHereClick" />
-                                  <MenuItem Header="Add Keyframe at Playhead"
-                                            Command="{Binding #TimelineRoot.((vm:TimelinePanelViewModel)DataContext).AddKeyframeOnTrackAtPlayheadCommand}"
-                                            CommandParameter="{Binding}" />
-                                  <MenuItem Header="Open in Graph Editor"
-                                            Command="{Binding #TimelineRoot.((vm:TimelinePanelViewModel)DataContext).OpenTrackInGraphEditorCommand}"
-                                            CommandParameter="{Binding}" />
-                                </ContextMenu>
-                              </Border.ContextMenu>
-                              <Canvas ClipToBounds="True">
-                                <ItemsControl ItemsSource="{Binding Keyframes}"
-                                              Canvas.Left="0"
-                                              Canvas.Top="0"
-                                              Width="4000"
-                                              Height="24">
-                                  <ItemsControl.ItemsPanel>
-                                    <ItemsPanelTemplate>
-                                      <Canvas />
-                                    </ItemsPanelTemplate>
-                                  </ItemsControl.ItemsPanel>
-                                  <ItemsControl.Styles>
-                                    <Style Selector="ContentPresenter" x:DataType="models:KeyframeMarker">
-                                      <Setter Property="Canvas.Left" Value="{Binding LeftPx}" />
-                                      <Setter Property="Canvas.Top" Value="4" />
-                                    </Style>
-                                  </ItemsControl.Styles>
-                                  <ItemsControl.ItemTemplate>
-                                    <DataTemplate x:DataType="models:KeyframeMarker">
-                                      <Button Width="16"
-                                              Height="16"
-                                              Padding="2"
-                                              Margin="-8,0,0,0"
-                                              Background="Transparent"
-                                              BorderThickness="0"
-                                              Cursor="SizeWestEast"
-                                              Command="{Binding #TimelineRoot.((vm:TimelinePanelViewModel)DataContext).SelectKeyframeCommand}"
-                                              CommandParameter="{Binding}"
-                                              PointerPressed="OnKeyframePointerPressed"
-                                              ToolTip.Tip="{Binding ToolTipText}">
-                                        <Grid>
-                                          <Path Data="{StaticResource IconKeyframe}"
-                                                Width="10" Height="10" Stretch="Uniform"
-                                                Fill="{StaticResource StudioKeyframeBrush}"
-                                                Stroke="#121215" StrokeThickness="1"
-                                                IsVisible="{Binding !IsSelected}" />
-                                          <Path Data="{StaticResource IconKeyframe}"
-                                                Width="11" Height="11" Stretch="Uniform"
-                                                Fill="{StaticResource StudioAccentHoverBrush}"
-                                                Stroke="#FFFFFF" StrokeThickness="1.3"
-                                                IsVisible="{Binding IsSelected}" />
-                                        </Grid>
-                                      </Button>
-                                    </DataTemplate>
-                                  </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                              </Canvas>
-                            </Border>
-                          </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                      </ItemsControl>
-                    </StackPanel>
-                  </DataTemplate>
-                </ListBox.ItemTemplate>
-              </ListBox>
-
-                <!-- Full-Height Playhead Line -->
-                <Grid IsHitTestVisible="False" ClipToBounds="True">
-                  <Border Width="1.5"
-                          HorizontalAlignment="Left"
-                          VerticalAlignment="Stretch"
-                          Background="{StaticResource StudioPlayheadBrush}">
-                    <Border.RenderTransform>
-                      <TranslateTransform X="{Binding PlayheadLeftPx}" />
-                    </Border.RenderTransform>
-                  </Border>
+                  <!-- Full-Height Playhead Hairline -->
+                  <Grid IsHitTestVisible="False" ClipToBounds="True">
+                    <Border Width="1"
+                            HorizontalAlignment="Left"
+                            VerticalAlignment="Stretch"
+                            Background="{StaticResource StudioPlayheadBrush}">
+                      <Border.RenderTransform>
+                        <TranslateTransform X="{Binding PlayheadLeftPx}" />
+                      </Border.RenderTransform>
+                    </Border>
+                  </Grid>
                 </Grid>
-              </Grid>
-            </ScrollViewer>
+              </ScrollViewer>
+
+              <!-- CapCut-inspired Empty Timeline Drop Hint -->
+              <Border IsVisible="{Binding HasNoLayers}"
+                      HorizontalAlignment="Center"
+                      VerticalAlignment="Center"
+                      Background="#CC1B1B1E"
+                      BorderBrush="{StaticResource StudioBorderBrush}"
+                      BorderThickness="1"
+                      CornerRadius="6"
+                      Padding="18,12">
+                <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                  <Path Data="{StaticResource IconLayers}" Width="16" Height="16" Stretch="Uniform"
+                        Stroke="{StaticResource StudioTextMutedBrush}" StrokeThickness="1.35" />
+                  <TextBlock Text="Drag media or project items here to start editing"
+                             FontSize="11.5"
+                             Foreground="{StaticResource StudioTextSecondaryBrush}"
+                             VerticalAlignment="Center" />
+                  <Button Classes="studio-btn" Padding="8,3" FontSize="10.5" Content="+ Text Layer"
+                          Command="{Binding AddLayerCommand}" CommandParameter="{x:Static domain:LayerType.Text}" />
+                </StackPanel>
+              </Border>
+            </Grid>
           </Grid>
 
-          <ContentControl IsVisible="{Binding IsGraphEditorVisible}"
-                          Content="{Binding GraphEditor}">
-            <ContentControl.ContentTemplate>
-              <DataTemplate x:DataType="vm:GraphEditorViewModel">
-                <local:GraphEditorView />
-              </DataTemplate>
-            </ContentControl.ContentTemplate>
-          </ContentControl>
+          <!-- Embedded Animation Graph Editor -->
+          <Border IsVisible="{Binding IsGraphEditorVisible}">
+            <local:GraphEditorView DataContext="{Binding GraphEditor}" />
+          </Border>
         </Grid>
       </Grid>
+
+      <!-- 3. AE + CapCut Timeline Footer Bar (Summary + Smooth Zoom Slider) -->
+      <Border Grid.Row="2"
+              Background="{StaticResource StudioBgHeaderBrush}"
+              BorderBrush="{StaticResource StudioBorderSubtleBrush}"
+              BorderThickness="0,1,0,0"
+              Padding="10,3">
+        <Grid ColumnDefinitions="Auto,*,Auto">
+          <TextBlock Text="{Binding LayerCountSummary}"
+                     FontSize="10.5"
+                     Foreground="{StaticResource StudioTextSecondaryBrush}"
+                     VerticalAlignment="Center" />
+
+          <TextBlock Grid.Column="1"
+                     Text="Drag layers to reorder · Click property lane to add keyframe · Ctrl+Scroll to zoom"
+                     FontSize="10"
+                     Foreground="{StaticResource StudioTextMutedBrush}"
+                     HorizontalAlignment="Center"
+                     VerticalAlignment="Center"
+                     TextTrimming="CharacterEllipsis"
+                     Margin="12,0" />
+
+          <!-- Zoom Slider & Fit Control -->
+          <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+            <Button Classes="icon-btn" Width="20" Height="20"
+                    ToolTip.Tip="Zoom Out Timeline"
+                    Command="{Binding ZoomOutTimelineCommand}">
+              <Path Data="{StaticResource IconZoomOutSmall}" Width="11" Height="11" Stretch="Uniform"
+                    Stroke="{StaticResource StudioTextSecondaryBrush}" StrokeThickness="1.3" StrokeJoin="Round" />
+            </Button>
+            <Slider Classes="studio-slider"
+                    Width="112"
+                    Minimum="20"
+                    Maximum="320"
+                    Value="{Binding PixelsPerSecond, Mode=TwoWay}"
+                    ToolTip.Tip="Timeline Horizontal Zoom" />
+            <Button Classes="icon-btn" Width="20" Height="20"
+                    ToolTip.Tip="Zoom In Timeline"
+                    Command="{Binding ZoomInTimelineCommand}">
+              <Path Data="{StaticResource IconZoomInLarge}" Width="11" Height="11" Stretch="Uniform"
+                    Stroke="{StaticResource StudioTextSecondaryBrush}" StrokeThickness="1.3" StrokeJoin="Round" />
+            </Button>
+            <Button Classes="icon-btn" Width="22" Height="20"
+                    ToolTip.Tip="Fit Timeline to View"
+                    Click="OnFitTimelineClick">
+              <Path Data="{StaticResource IconFit}" Width="10.5" Height="10.5" Stretch="Uniform"
+                    Stroke="{StaticResource StudioTextSecondaryBrush}" StrokeThickness="1.35" StrokeLineCap="Round" />
+            </Button>
+          </StackPanel>
+        </Grid>
+      </Border>
     </Grid>
   </Border>
 </UserControl>

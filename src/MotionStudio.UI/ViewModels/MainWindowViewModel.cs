@@ -10,26 +10,44 @@ namespace MotionStudio.UI.ViewModels;
 
 public sealed partial class MainWindowViewModel : ObservableObject
 {
+    public const string LeftTabMedia = "Media";
+    public const string LeftTabEffects = "Effects";
+    public const string LeftTabTools = "Tools";
+
     private readonly IProjectSessionService _session;
     private readonly IUndoRedoService _undoRedo;
     private readonly IStudioStatusService _statusService;
     private readonly IFileDialogService _fileDialog;
     private readonly ICompositionDialogService _compositionDialog;
 
+    private bool _preFullScreenLeftDrawerOpen = true;
+    private string _preFullScreenLeftTab = LeftTabMedia;
+    private bool _preFullScreenPropertiesVisible = true;
+    private bool _preFullScreenTimelineVisible = true;
+
     [ObservableProperty]
     private string _title = "Motion Studio — Untitled Project — Main Comp";
 
     [ObservableProperty]
-    private bool _isProjectPanelVisible = true;
+    private bool _isLeftDrawerOpen = true;
+
+    [ObservableProperty]
+    private string _activeLeftTab = LeftTabMedia;
 
     [ObservableProperty]
     private bool _isPropertiesPanelVisible = true;
 
     [ObservableProperty]
-    private bool _isEffectsPanelVisible = true;
+    private bool _isTimelinePanelVisible = true;
 
     [ObservableProperty]
-    private bool _isTimelinePanelVisible = true;
+    private bool _isFullScreenPreview;
+
+    [ObservableProperty]
+    private bool _isSnappingEnabled = true;
+
+    [ObservableProperty]
+    private string _activeWorkspacePreset = "Default";
 
     [ObservableProperty]
     private EditorToolItem _activeTool;
@@ -39,15 +57,86 @@ public sealed partial class MainWindowViewModel : ObservableObject
     public TimelinePanelViewModel TimelinePanel { get; }
     public PropertiesPanelViewModel PropertiesPanel { get; }
     public EffectsPanelViewModel EffectsPanel { get; }
+    public CropToolViewModel CropTool { get; }
 
     public ObservableCollection<EditorToolItem> Tools { get; }
+    public IReadOnlyList<string> WorkspacePresets { get; } = ["Default", "Animation", "Effects", "Preview"];
+
+    // Left Tool Rail active states
+    public bool IsMediaTabActive => IsLeftDrawerOpen && ActiveLeftTab == LeftTabMedia;
+    public bool IsEffectsTabActive => IsLeftDrawerOpen && ActiveLeftTab == LeftTabEffects;
+    public bool IsToolsTabActive => IsLeftDrawerOpen && ActiveLeftTab == LeftTabTools;
+    public bool IsToolRailVisible => !IsFullScreenPreview;
+
+    // Compatibility properties for menus & tests
+    public bool IsProjectPanelVisible
+    {
+        get => IsMediaTabActive;
+        set
+        {
+            if (value)
+            {
+                ActiveLeftTab = LeftTabMedia;
+                IsLeftDrawerOpen = true;
+            }
+            else if (ActiveLeftTab == LeftTabMedia)
+            {
+                IsLeftDrawerOpen = false;
+            }
+        }
+    }
+
+    public bool IsEffectsPanelVisible
+    {
+        get => IsEffectsTabActive;
+        set
+        {
+            if (value)
+            {
+                ActiveLeftTab = LeftTabEffects;
+                IsLeftDrawerOpen = true;
+            }
+            else if (ActiveLeftTab == LeftTabEffects)
+            {
+                IsLeftDrawerOpen = false;
+            }
+        }
+    }
+
+    public bool IsToolsPanelVisible
+    {
+        get => IsToolsTabActive;
+        set
+        {
+            if (value)
+            {
+                ActiveLeftTab = LeftTabTools;
+                IsLeftDrawerOpen = true;
+            }
+            else if (ActiveLeftTab == LeftTabTools)
+            {
+                IsLeftDrawerOpen = false;
+            }
+        }
+    }
+
+    public bool IsRightColumnVisible => IsPropertiesPanelVisible;
+    public bool IsDefaultWorkspace => ActiveWorkspacePreset == "Default";
+    public bool IsAnimationWorkspace => ActiveWorkspacePreset == "Animation";
+    public bool IsEffectsWorkspace => ActiveWorkspacePreset == "Effects";
+    public bool IsPreviewWorkspace => ActiveWorkspacePreset == "Preview";
 
     public string StatusMessage => _statusService.StatusMessage;
     public string ActiveCompositionSummary => _statusService.ActiveCompositionSummary;
+    public string RenderBackendLabel => CompositionViewer.IsGpuRenderingActive ? "D3D11 GPU" : "CPU Fallback";
+    public bool IsGpuActive => CompositionViewer.IsGpuRenderingActive;
     public bool CanUndo => _undoRedo.CanUndo;
     public bool CanRedo => _undoRedo.CanRedo;
     public string UndoTooltip => _undoRedo.CanUndo ? $"Undo {_undoRedo.NextUndoDescription} (Ctrl+Z)" : "Undo (Ctrl+Z)";
     public string RedoTooltip => _undoRedo.CanRedo ? $"Redo {_undoRedo.NextRedoDescription} (Ctrl+Y)" : "Redo (Ctrl+Y)";
+
+    public event EventHandler? WorkspaceLayoutChanged;
+    public event EventHandler? KeyboardShortcutsRequested;
 
     public MainWindowViewModel(
         IProjectSessionService session,
@@ -59,7 +148,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
         CompositionViewerViewModel compositionViewer,
         TimelinePanelViewModel timelinePanel,
         PropertiesPanelViewModel propertiesPanel,
-        EffectsPanelViewModel effectsPanel)
+        EffectsPanelViewModel effectsPanel,
+        CropToolViewModel? cropTool = null)
     {
         _session = session;
         _undoRedo = undoRedo;
@@ -72,6 +162,9 @@ public sealed partial class MainWindowViewModel : ObservableObject
         TimelinePanel = timelinePanel;
         PropertiesPanel = propertiesPanel;
         EffectsPanel = effectsPanel;
+        CropTool = cropTool ?? new CropToolViewModel(session, statusService);
+
+        CompositionViewer.AttachCropTool(CropTool);
 
         Tools =
         [
@@ -106,7 +199,97 @@ public sealed partial class MainWindowViewModel : ObservableObject
             RedoCommand.NotifyCanExecuteChanged();
         });
 
+        CompositionViewer.FullScreenToggleRequested += (_, _) => ToggleFullScreenPreview();
+        CompositionViewer.IsSnappingEnabled = IsSnappingEnabled;
+
+        CompositionViewer.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(CompositionViewerViewModel.IsGpuRenderingActive))
+            {
+                OnPropertyChanged(nameof(RenderBackendLabel));
+                OnPropertyChanged(nameof(IsGpuActive));
+            }
+        };
+
         RefreshWindowTitle();
+    }
+
+    partial void OnIsLeftDrawerOpenChanged(bool value)
+    {
+        NotifyLeftTabStates();
+        CropTool.OnToolsTabActivated(IsToolsTabActive);
+        WorkspaceLayoutChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    partial void OnActiveLeftTabChanged(string value)
+    {
+        NotifyLeftTabStates();
+        CropTool.OnToolsTabActivated(IsToolsTabActive);
+        WorkspaceLayoutChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    partial void OnIsPropertiesPanelVisibleChanged(bool value)
+    {
+        OnPropertyChanged(nameof(IsRightColumnVisible));
+        WorkspaceLayoutChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    partial void OnIsTimelinePanelVisibleChanged(bool value) => WorkspaceLayoutChanged?.Invoke(this, EventArgs.Empty);
+
+    partial void OnActiveWorkspacePresetChanged(string value)
+    {
+        OnPropertyChanged(nameof(IsDefaultWorkspace));
+        OnPropertyChanged(nameof(IsAnimationWorkspace));
+        OnPropertyChanged(nameof(IsEffectsWorkspace));
+        OnPropertyChanged(nameof(IsPreviewWorkspace));
+    }
+
+    partial void OnIsSnappingEnabledChanged(bool value)
+    {
+        CompositionViewer.IsSnappingEnabled = value;
+        _statusService.SetStatus(value ? "Viewport snapping enabled" : "Viewport snapping disabled");
+    }
+
+    partial void OnIsFullScreenPreviewChanged(bool value)
+    {
+        CompositionViewer.IsFullScreenPreview = value;
+        OnPropertyChanged(nameof(IsToolRailVisible));
+    }
+
+    private void NotifyLeftTabStates()
+    {
+        OnPropertyChanged(nameof(IsMediaTabActive));
+        OnPropertyChanged(nameof(IsEffectsTabActive));
+        OnPropertyChanged(nameof(IsToolsTabActive));
+        OnPropertyChanged(nameof(IsProjectPanelVisible));
+        OnPropertyChanged(nameof(IsEffectsPanelVisible));
+        OnPropertyChanged(nameof(IsToolsPanelVisible));
+    }
+
+    [RelayCommand]
+    private void ToggleLeftTab(string? tabName)
+    {
+        if (string.IsNullOrWhiteSpace(tabName))
+        {
+            return;
+        }
+
+        if (IsFullScreenPreview)
+        {
+            IsFullScreenPreview = false;
+        }
+
+        if (IsLeftDrawerOpen && string.Equals(ActiveLeftTab, tabName, StringComparison.OrdinalIgnoreCase))
+        {
+            // Clicking the already active icon collapses the left drawer to maximize Composition Viewer
+            IsLeftDrawerOpen = false;
+            _statusService.SetStatus($"Collapsed {tabName} panel");
+            return;
+        }
+
+        ActiveLeftTab = tabName;
+        IsLeftDrawerOpen = true;
+        _statusService.SetStatus($"Opened {tabName} panel");
     }
 
     [RelayCommand]
@@ -124,6 +307,131 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
         ActiveTool = tool;
         _statusService.SetStatus($"Active tool: {tool.Name} ({tool.Shortcut})");
+    }
+
+    public bool SelectToolByShortcut(string shortcut)
+    {
+        var tool = Tools.FirstOrDefault(t => string.Equals(t.Shortcut, shortcut, StringComparison.OrdinalIgnoreCase));
+        if (tool is null)
+        {
+            return false;
+        }
+
+        SelectTool(tool);
+        return true;
+    }
+
+    [RelayCommand]
+    private void SelectWorkspacePreset(string? preset)
+    {
+        if (string.IsNullOrWhiteSpace(preset))
+        {
+            return;
+        }
+
+        IsFullScreenPreview = false;
+        ActiveWorkspacePreset = preset;
+
+        switch (preset)
+        {
+            case "Animation":
+                IsLeftDrawerOpen = false;
+                IsPropertiesPanelVisible = true;
+                IsTimelinePanelVisible = true;
+                TimelinePanel.IsGraphEditorVisible = false;
+                _statusService.SetStatus("Workspace switched to Animation");
+                break;
+
+            case "Effects":
+                ActiveLeftTab = LeftTabEffects;
+                IsLeftDrawerOpen = true;
+                IsPropertiesPanelVisible = true;
+                IsTimelinePanelVisible = true;
+                _statusService.SetStatus("Workspace switched to Effects");
+                break;
+
+            case "Preview":
+                EnterFullScreenPreviewCore();
+                return;
+
+            default:
+                ActiveWorkspacePreset = "Default";
+                ActiveLeftTab = LeftTabMedia;
+                IsLeftDrawerOpen = true;
+                IsPropertiesPanelVisible = true;
+                IsTimelinePanelVisible = true;
+                _statusService.SetStatus("Workspace switched to Default");
+                break;
+        }
+
+        WorkspaceLayoutChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    [RelayCommand]
+    private void ToggleFullScreenPreview()
+    {
+        if (IsFullScreenPreview)
+        {
+            ExitFullScreenPreview();
+        }
+        else
+        {
+            EnterFullScreenPreviewCore();
+        }
+    }
+
+    private void EnterFullScreenPreviewCore()
+    {
+        if (!IsFullScreenPreview)
+        {
+            _preFullScreenLeftDrawerOpen = IsLeftDrawerOpen;
+            _preFullScreenLeftTab = ActiveLeftTab;
+            _preFullScreenPropertiesVisible = IsPropertiesPanelVisible;
+            _preFullScreenTimelineVisible = IsTimelinePanelVisible;
+        }
+
+        IsFullScreenPreview = true;
+        ActiveWorkspacePreset = "Preview";
+        IsLeftDrawerOpen = false;
+        IsPropertiesPanelVisible = false;
+        IsTimelinePanelVisible = false;
+        WorkspaceLayoutChanged?.Invoke(this, EventArgs.Empty);
+        _statusService.SetStatus("Full-screen preview active (press F11 or Esc to exit)");
+    }
+
+    public void ExitFullScreenPreview()
+    {
+        if (!IsFullScreenPreview)
+        {
+            return;
+        }
+
+        IsFullScreenPreview = false;
+        ActiveWorkspacePreset = "Default";
+        ActiveLeftTab = _preFullScreenLeftTab;
+        IsLeftDrawerOpen = _preFullScreenLeftDrawerOpen;
+        IsPropertiesPanelVisible = _preFullScreenPropertiesVisible;
+        IsTimelinePanelVisible = _preFullScreenTimelineVisible;
+        WorkspaceLayoutChanged?.Invoke(this, EventArgs.Empty);
+        _statusService.SetStatus("Exited full-screen preview");
+    }
+
+    [RelayCommand]
+    private void OpenEffectsCategory(string? categoryName)
+    {
+        IsFullScreenPreview = false;
+        ActiveLeftTab = LeftTabEffects;
+        IsLeftDrawerOpen = true;
+        EffectsPanel.SearchQuery = categoryName ?? string.Empty;
+        _statusService.SetStatus(string.IsNullOrWhiteSpace(categoryName)
+            ? "Opened Effects & Presets"
+            : $"Filtered Effects & Presets: {categoryName}");
+    }
+
+    [RelayCommand]
+    private void ShowKeyboardShortcuts()
+    {
+        KeyboardShortcutsRequested?.Invoke(this, EventArgs.Empty);
     }
 
     [RelayCommand]
@@ -281,18 +589,30 @@ public sealed partial class MainWindowViewModel : ObservableObject
         => TimelinePanel.TogglePlayCommand.Execute(null);
 
     [RelayCommand]
+    private void ToggleCheckerboard()
+        => CompositionViewer.ShowCheckerboard = !CompositionViewer.ShowCheckerboard;
+
+    [RelayCommand]
+    private void ToggleSafeMargins()
+        => CompositionViewer.ShowSafeMargins = !CompositionViewer.ShowSafeMargins;
+
+    [RelayCommand]
     private void ExecuteMenuAction(string actionName)
     {
-        _statusService.SetStatus($"{actionName} — UI placeholder (planned for later phase)");
+        _statusService.SetStatus($"{actionName} — scheduled for an upcoming phase");
     }
 
     [RelayCommand]
     private void ResetWorkspaceLayout()
     {
-        IsProjectPanelVisible = true;
+        IsFullScreenPreview = false;
+        ActiveWorkspacePreset = "Default";
+        ActiveLeftTab = LeftTabMedia;
+        IsLeftDrawerOpen = true;
         IsPropertiesPanelVisible = true;
-        IsEffectsPanelVisible = true;
         IsTimelinePanelVisible = true;
+        TimelinePanel.IsGraphEditorVisible = false;
+        WorkspaceLayoutChanged?.Invoke(this, EventArgs.Empty);
         _statusService.SetStatus("Workspace layout reset to Default");
     }
 

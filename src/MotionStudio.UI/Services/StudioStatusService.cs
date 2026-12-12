@@ -15,9 +15,9 @@ public interface IStudioStatusService
 
 public sealed class StudioStatusService : ObservableObject, IStudioStatusService
 {
-    private string _statusMessage = "Ready — UI Foundation Mode (No rendering engine attached)";
+    private string _statusMessage = "Ready";
     private string _activeCompositionSummary = "Main Comp · 1920×1080 · 29.97 fps";
-    private string _activeTimecode = "00:00:02:00";
+    private string _activeTimecode = "00:00:00:00";
 
     public string StatusMessage
     {

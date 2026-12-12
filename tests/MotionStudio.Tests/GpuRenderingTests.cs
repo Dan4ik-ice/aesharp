@@ -385,6 +385,7 @@ public sealed class GpuRenderingTests : IDisposable
 
         // Graceful CPU fallback when GPU initialization fails
         var session = new ProjectSessionService(new UndoRedoService(), new JsonProjectSerializer());
+        session.AddLayer(LayerType.Solid, "Fallback Solid");
         using var playback = new PlaybackService();
         var status = new StudioStatusService();
         using var failingGpu = new FailingRenderEngineStub();
@@ -393,6 +394,60 @@ public sealed class GpuRenderingTests : IDisposable
         Assert.False(viewer.IsGpuRenderingActive);
         Assert.NotEmpty(viewer.ViewportLayers);
         Assert.All(viewer.ViewportLayers, item => Assert.True(item.ShowCpuPreview));
+    }
+
+    [Fact]
+    public async Task GpuRenderer_NonDestructiveCropRectDiscardsOutsidePixelsInHlslShader()
+    {
+        using var engine = new D3D11RenderEngine();
+        Assert.True(engine.EnsureInitialized());
+
+        var locator = new FFmpegLocator();
+        var probe = new MediaProbeService(locator);
+        var store = new SqliteMediaMetadataStore(Path.Combine(_tempDir, "crop_gpu.db"));
+        var thumbs = new ThumbnailAndWaveformGenerator(locator, Path.Combine(_tempDir, "crop_thumbs"));
+        var importer = new MediaImportService(probe, store, thumbs);
+        using var decoder = new MediaFrameDecoder(locator);
+
+        var project = Project.CreateDefault();
+        var pngPath = TestMediaGenerator.CreatePng(_tempDir, "bright_crop.png", 320, 180, new SKColor(20, 230, 60, 255));
+        var outcome = await importer.ImportAsync(project, pngPath);
+        Assert.True(outcome.IsSuccess);
+        var decoded = await decoder.DecodeFrameAsync(outcome.Asset!, 0, 30.0);
+        Assert.NotNull(decoded);
+
+        // Full-frame layer with centered 50% crop (Left=0.25, Top=0.25, Right=0.75, Bottom=0.75)
+        var croppedLayer = new RenderLayerCommand(
+            LayerId: Guid.NewGuid(),
+            LayerType: LayerType.Image,
+            PositionX: 960,
+            PositionY: 540,
+            ScaleX: 100,
+            ScaleY: 100,
+            RotationDegrees: 0,
+            AnchorPointX: 0,
+            AnchorPointY: 0,
+            OpacityNormalized: 1.0,
+            BaseWidth: 1920,
+            BaseHeight: 1080,
+            FillColor: new RenderColorRgba(1, 1, 1, 1),
+            PixelFrame: decoded,
+            TextureKeyId: outcome.Asset!.AssetId,
+            CropLeft: 0.25,
+            CropTop: 0.25,
+            CropRight: 0.75,
+            CropBottom: 0.75);
+
+        var frame = engine.RenderFrame(new RenderSceneSnapshot(1920, 1080, 320, 180, false, RenderColorChannel.Rgb, [croppedLayer]));
+        Assert.NotNull(frame);
+
+        // Center pixel (inside crop) must be bright green
+        var (cr, cg, cb, _) = SamplePixel(frame!, 160, 90);
+        Assert.True(cg > 200 && cr < 60, $"Expected bright green inside crop, got RGB({cr},{cg},{cb})");
+
+        // Left margin pixel (x=20 -> u=0.0625 < 0.25) must be discarded -> dark studio background
+        var (lr, lg, lb, _) = SamplePixel(frame!, 20, 90);
+        Assert.True(lr < 50 && lg < 50 && lb < 55, $"Expected dark background outside crop, got RGB({lr},{lg},{lb})");
     }
 
     private static (byte R, byte G, byte B, byte A) SamplePixel(GpuRenderedFrame frame, int x, int y)

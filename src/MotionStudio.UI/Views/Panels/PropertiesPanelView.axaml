@@ -10,512 +10,560 @@
              DragDrop.AllowDrop="True">
   <Border Classes="studio-panel">
     <Grid RowDefinitions="Auto,*">
-      <!-- Header -->
+      <!-- 1. Panel Header Tab -->
       <Border Grid.Row="0" Classes="studio-panel-header">
-        <Grid ColumnDefinitions="*,Auto">
-          <TextBlock Text="Properties" Classes="panel-title" />
-          <Button Grid.Column="1"
+        <Grid ColumnDefinitions="Auto,*,Auto">
+          <Border Classes="panel-tab-active">
+            <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+              <Path Data="{StaticResource IconSliders}" Width="12" Height="12" Stretch="Uniform"
+                    Stroke="{StaticResource StudioTextSecondaryBrush}" StrokeThickness="1.35" />
+              <TextBlock Text="Properties" Classes="panel-title" />
+            </StackPanel>
+          </Border>
+
+          <Button Grid.Column="2"
                   Classes="studio-btn"
-                  Content="Reset"
-                  Padding="8,2"
+                  Padding="7,2"
+                  Height="22"
                   FontSize="10.5"
                   IsEnabled="{Binding CanEditSelectedLayer}"
-                  Command="{Binding ResetTransformCommand}" />
+                  Command="{Binding ResetTransformCommand}"
+                  ToolTip.Tip="Reset Selected Layer Transform &amp; Opacity">
+            <StackPanel Orientation="Horizontal" Spacing="4">
+              <Path Data="{StaticResource IconReset}" Width="10" Height="10" Stretch="Uniform"
+                    Stroke="{StaticResource StudioTextSecondaryBrush}" StrokeThickness="1.4" StrokeLineCap="Round" />
+              <TextBlock Text="Reset" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
         </Grid>
       </Border>
 
+      <!-- 2. Inspector Scrollable Body -->
       <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
-        <StackPanel Margin="10" Spacing="12">
-          <!-- Selected Layer Summary -->
-          <Border Background="{StaticResource StudioBgHeaderBrush}"
-                  BorderBrush="{StaticResource StudioBorderSubtleBrush}"
-                  BorderThickness="1"
-                  CornerRadius="3"
-                  Padding="8,6">
-            <Grid ColumnDefinitions="*,Auto">
-              <TextBlock Text="{Binding LayerHeader}"
-                         FontWeight="SemiBold"
-                         FontSize="11.5"
-                         TextTrimming="CharacterEllipsis"
-                         VerticalAlignment="Center" />
-              <Border Grid.Column="1"
-                      Background="{StaticResource StudioAccentSoftBrush}"
-                      CornerRadius="2"
-                      Padding="6,2">
-                <TextBlock Text="{Binding LayerTypeBadge}"
-                           FontSize="10"
-                           Foreground="{StaticResource StudioAccentHoverBrush}" />
-              </Border>
-            </Grid>
-          </Border>
-
-          <!-- Text Content Section (Text Layers Only) -->
-          <StackPanel Spacing="6"
-                      IsVisible="{Binding IsTextLayerSelected}"
-                      IsEnabled="{Binding CanEditSelectedLayer}">
-            <TextBlock Text="TEXT"
-                       FontSize="10.5"
-                       FontWeight="SemiBold"
-                       LetterSpacing="0.8"
-                       Foreground="{StaticResource StudioTextMutedBrush}" />
-            <TextBox Classes="studio-input"
-                     AcceptsReturn="True"
-                     TextWrapping="Wrap"
-                     MinHeight="56"
-                     MaxHeight="120"
-                     VerticalContentAlignment="Top"
-                     Watermark="Enter text content..."
-                     Text="{Binding TextContent, Mode=TwoWay}" />
-          </StackPanel>
-
-          <!-- Transform Section -->
-          <StackPanel Spacing="8" IsEnabled="{Binding CanEditSelectedLayer}">
-            <TextBlock Text="TRANSFORM"
-                       FontSize="10.5"
-                       FontWeight="SemiBold"
-                       LetterSpacing="0.8"
-                       Foreground="{StaticResource StudioTextMutedBrush}" />
-
-            <!-- Anchor Point X / Y -->
-            <Grid ColumnDefinitions="76,*,6,*">
-              <TextBlock Text="Anchor Pt" Classes="section-label" />
-              <Grid Grid.Column="1" ColumnDefinitions="16,*">
-                <TextBlock Text="X" FontSize="10.5" Foreground="{StaticResource StudioTextMutedBrush}" VerticalAlignment="Center" />
-                <NumericUpDown Grid.Column="1"
-                               Classes="studio-num"
-                               Value="{Binding AnchorPointX, Mode=TwoWay}"
-                               Minimum="-10000"
-                               Maximum="10000"
-                               Increment="1"
-                               FormatString="0.0"
-                               ClipValueToMinMax="True" />
-              </Grid>
-              <Grid Grid.Column="3" ColumnDefinitions="16,*">
-                <TextBlock Text="Y" FontSize="10.5" Foreground="{StaticResource StudioTextMutedBrush}" VerticalAlignment="Center" />
-                <NumericUpDown Grid.Column="1"
-                               Classes="studio-num"
-                               Value="{Binding AnchorPointY, Mode=TwoWay}"
-                               Minimum="-10000"
-                               Maximum="10000"
-                               Increment="1"
-                               FormatString="0.0"
-                               ClipValueToMinMax="True" />
-              </Grid>
-            </Grid>
-
-            <!-- Position X (with keyframe controls) -->
-            <Grid ColumnDefinitions="Auto,68,*,Auto">
-              <StackPanel Orientation="Horizontal" Spacing="1" Margin="0,0,4,0">
-                <Button Classes="icon-btn" Width="16" Height="20" ToolTip.Tip="Previous Position X Keyframe"
-                        Command="{Binding GoToPreviousKeyframeCommand}" CommandParameter="{x:Static anim:AnimatedPropertyType.PositionX}">
-                  <Path Data="{StaticResource IconPrevFrame}" Width="7" Height="7" Stretch="Uniform" Fill="{StaticResource StudioTextMutedBrush}" />
-                </Button>
-                <ToggleButton Classes="tool-btn" Width="20" Height="20" ToolTip.Tip="Add / Remove Position X Keyframe at Playhead"
-                              IsChecked="{Binding HasPositionXKeyframe, Mode=OneWay}"
-                              Command="{Binding ToggleKeyframeCommand}" CommandParameter="{x:Static anim:AnimatedPropertyType.PositionX}">
-                  <Grid>
-                    <Path Data="{StaticResource IconKeyframe}" Width="9" Height="9" Stretch="Uniform"
-                          Fill="{StaticResource StudioKeyframeBrush}" IsVisible="{Binding HasPositionXKeyframe}" />
-                    <Path Data="{StaticResource IconKeyframe}" Width="9" Height="9" Stretch="Uniform"
-                          Fill="Transparent" Stroke="{StaticResource StudioTextMutedBrush}" StrokeThickness="1.2"
-                          IsVisible="{Binding !HasPositionXKeyframe}" />
-                  </Grid>
-                </ToggleButton>
-                <Button Classes="icon-btn" Width="16" Height="20" ToolTip.Tip="Next Position X Keyframe"
-                        Command="{Binding GoToNextKeyframeCommand}" CommandParameter="{x:Static anim:AnimatedPropertyType.PositionX}">
-                  <Path Data="{StaticResource IconNextFrame}" Width="7" Height="7" Stretch="Uniform" Fill="{StaticResource StudioTextMutedBrush}" />
-                </Button>
-              </StackPanel>
-              <TextBlock Grid.Column="1" Text="Position X" Classes="section-label" />
-              <NumericUpDown Grid.Column="2" Classes="studio-num" Value="{Binding PositionX, Mode=TwoWay}" Minimum="-10000" Maximum="10000" Increment="1" FormatString="0.0" ClipValueToMinMax="True" />
-            </Grid>
-
-            <!-- Position Y (with keyframe controls) -->
-            <Grid ColumnDefinitions="Auto,68,*,Auto">
-              <StackPanel Orientation="Horizontal" Spacing="1" Margin="0,0,4,0">
-                <Button Classes="icon-btn" Width="16" Height="20" ToolTip.Tip="Previous Position Y Keyframe"
-                        Command="{Binding GoToPreviousKeyframeCommand}" CommandParameter="{x:Static anim:AnimatedPropertyType.PositionY}">
-                  <Path Data="{StaticResource IconPrevFrame}" Width="7" Height="7" Stretch="Uniform" Fill="{StaticResource StudioTextMutedBrush}" />
-                </Button>
-                <ToggleButton Classes="tool-btn" Width="20" Height="20" ToolTip.Tip="Add / Remove Position Y Keyframe at Playhead"
-                              IsChecked="{Binding HasPositionYKeyframe, Mode=OneWay}"
-                              Command="{Binding ToggleKeyframeCommand}" CommandParameter="{x:Static anim:AnimatedPropertyType.PositionY}">
-                  <Grid>
-                    <Path Data="{StaticResource IconKeyframe}" Width="9" Height="9" Stretch="Uniform"
-                          Fill="{StaticResource StudioKeyframeBrush}" IsVisible="{Binding HasPositionYKeyframe}" />
-                    <Path Data="{StaticResource IconKeyframe}" Width="9" Height="9" Stretch="Uniform"
-                          Fill="Transparent" Stroke="{StaticResource StudioTextMutedBrush}" StrokeThickness="1.2"
-                          IsVisible="{Binding !HasPositionYKeyframe}" />
-                  </Grid>
-                </ToggleButton>
-                <Button Classes="icon-btn" Width="16" Height="20" ToolTip.Tip="Next Position Y Keyframe"
-                        Command="{Binding GoToNextKeyframeCommand}" CommandParameter="{x:Static anim:AnimatedPropertyType.PositionY}">
-                  <Path Data="{StaticResource IconNextFrame}" Width="7" Height="7" Stretch="Uniform" Fill="{StaticResource StudioTextMutedBrush}" />
-                </Button>
-              </StackPanel>
-              <TextBlock Grid.Column="1" Text="Position Y" Classes="section-label" />
-              <NumericUpDown Grid.Column="2" Classes="studio-num" Value="{Binding PositionY, Mode=TwoWay}" Minimum="-10000" Maximum="10000" Increment="1" FormatString="0.0" ClipValueToMinMax="True" />
-            </Grid>
-
-            <!-- Scale X (with keyframe controls & uniform link) -->
-            <Grid ColumnDefinitions="Auto,68,*,Auto">
-              <StackPanel Orientation="Horizontal" Spacing="1" Margin="0,0,4,0">
-                <Button Classes="icon-btn" Width="16" Height="20" ToolTip.Tip="Previous Scale X Keyframe"
-                        Command="{Binding GoToPreviousKeyframeCommand}" CommandParameter="{x:Static anim:AnimatedPropertyType.ScaleX}">
-                  <Path Data="{StaticResource IconPrevFrame}" Width="7" Height="7" Stretch="Uniform" Fill="{StaticResource StudioTextMutedBrush}" />
-                </Button>
-                <ToggleButton Classes="tool-btn" Width="20" Height="20" ToolTip.Tip="Add / Remove Scale X Keyframe at Playhead"
-                              IsChecked="{Binding HasScaleXKeyframe, Mode=OneWay}"
-                              Command="{Binding ToggleKeyframeCommand}" CommandParameter="{x:Static anim:AnimatedPropertyType.ScaleX}">
-                  <Grid>
-                    <Path Data="{StaticResource IconKeyframe}" Width="9" Height="9" Stretch="Uniform"
-                          Fill="{StaticResource StudioKeyframeBrush}" IsVisible="{Binding HasScaleXKeyframe}" />
-                    <Path Data="{StaticResource IconKeyframe}" Width="9" Height="9" Stretch="Uniform"
-                          Fill="Transparent" Stroke="{StaticResource StudioTextMutedBrush}" StrokeThickness="1.2"
-                          IsVisible="{Binding !HasScaleXKeyframe}" />
-                  </Grid>
-                </ToggleButton>
-                <Button Classes="icon-btn" Width="16" Height="20" ToolTip.Tip="Next Scale X Keyframe"
-                        Command="{Binding GoToNextKeyframeCommand}" CommandParameter="{x:Static anim:AnimatedPropertyType.ScaleX}">
-                  <Path Data="{StaticResource IconNextFrame}" Width="7" Height="7" Stretch="Uniform" Fill="{StaticResource StudioTextMutedBrush}" />
-                </Button>
-              </StackPanel>
-              <TextBlock Grid.Column="1" Text="Scale X (%)" Classes="section-label" />
-              <NumericUpDown Grid.Column="2" Classes="studio-num" Value="{Binding ScaleX, Mode=TwoWay}" Minimum="-10000" Maximum="10000" Increment="1" FormatString="0.0" ClipValueToMinMax="True" />
-              <ToggleButton Grid.Column="3" Classes="tool-btn" Width="24" Height="24" Margin="4,0,0,0"
-                            IsChecked="{Binding IsUniformScaleLinked, Mode=TwoWay}" ToolTip.Tip="Constrain Proportions">
-                <Path Data="{StaticResource IconLink}" Width="12" Height="12" Stretch="Uniform" Stroke="{StaticResource StudioTextSecondaryBrush}" StrokeThickness="1.35" />
-              </ToggleButton>
-            </Grid>
-
-            <!-- Scale Y (with keyframe controls) -->
-            <Grid ColumnDefinitions="Auto,68,*">
-              <StackPanel Orientation="Horizontal" Spacing="1" Margin="0,0,4,0">
-                <Button Classes="icon-btn" Width="16" Height="20" ToolTip.Tip="Previous Scale Y Keyframe"
-                        Command="{Binding GoToPreviousKeyframeCommand}" CommandParameter="{x:Static anim:AnimatedPropertyType.ScaleY}">
-                  <Path Data="{StaticResource IconPrevFrame}" Width="7" Height="7" Stretch="Uniform" Fill="{StaticResource StudioTextMutedBrush}" />
-                </Button>
-                <ToggleButton Classes="tool-btn" Width="20" Height="20" ToolTip.Tip="Add / Remove Scale Y Keyframe at Playhead"
-                              IsChecked="{Binding HasScaleYKeyframe, Mode=OneWay}"
-                              Command="{Binding ToggleKeyframeCommand}" CommandParameter="{x:Static anim:AnimatedPropertyType.ScaleY}">
-                  <Grid>
-                    <Path Data="{StaticResource IconKeyframe}" Width="9" Height="9" Stretch="Uniform"
-                          Fill="{StaticResource StudioKeyframeBrush}" IsVisible="{Binding HasScaleYKeyframe}" />
-                    <Path Data="{StaticResource IconKeyframe}" Width="9" Height="9" Stretch="Uniform"
-                          Fill="Transparent" Stroke="{StaticResource StudioTextMutedBrush}" StrokeThickness="1.2"
-                          IsVisible="{Binding !HasScaleYKeyframe}" />
-                  </Grid>
-                </ToggleButton>
-                <Button Classes="icon-btn" Width="16" Height="20" ToolTip.Tip="Next Scale Y Keyframe"
-                        Command="{Binding GoToNextKeyframeCommand}" CommandParameter="{x:Static anim:AnimatedPropertyType.ScaleY}">
-                  <Path Data="{StaticResource IconNextFrame}" Width="7" Height="7" Stretch="Uniform" Fill="{StaticResource StudioTextMutedBrush}" />
-                </Button>
-              </StackPanel>
-              <TextBlock Grid.Column="1" Text="Scale Y (%)" Classes="section-label" />
-              <NumericUpDown Grid.Column="2" Classes="studio-num" Value="{Binding ScaleY, Mode=TwoWay}" Minimum="-10000" Maximum="10000" Increment="1" FormatString="0.0" ClipValueToMinMax="True" />
-            </Grid>
-
-            <!-- Rotation (with keyframe controls) -->
-            <Grid ColumnDefinitions="Auto,68,*">
-              <StackPanel Orientation="Horizontal" Spacing="1" Margin="0,0,4,0">
-                <Button Classes="icon-btn" Width="16" Height="20" ToolTip.Tip="Previous Rotation Keyframe"
-                        Command="{Binding GoToPreviousKeyframeCommand}" CommandParameter="{x:Static anim:AnimatedPropertyType.Rotation}">
-                  <Path Data="{StaticResource IconPrevFrame}" Width="7" Height="7" Stretch="Uniform" Fill="{StaticResource StudioTextMutedBrush}" />
-                </Button>
-                <ToggleButton Classes="tool-btn" Width="20" Height="20" ToolTip.Tip="Add / Remove Rotation Keyframe at Playhead"
-                              IsChecked="{Binding HasRotationKeyframe, Mode=OneWay}"
-                              Command="{Binding ToggleKeyframeCommand}" CommandParameter="{x:Static anim:AnimatedPropertyType.Rotation}">
-                  <Grid>
-                    <Path Data="{StaticResource IconKeyframe}" Width="9" Height="9" Stretch="Uniform"
-                          Fill="{StaticResource StudioKeyframeBrush}" IsVisible="{Binding HasRotationKeyframe}" />
-                    <Path Data="{StaticResource IconKeyframe}" Width="9" Height="9" Stretch="Uniform"
-                          Fill="Transparent" Stroke="{StaticResource StudioTextMutedBrush}" StrokeThickness="1.2"
-                          IsVisible="{Binding !HasRotationKeyframe}" />
-                  </Grid>
-                </ToggleButton>
-                <Button Classes="icon-btn" Width="16" Height="20" ToolTip.Tip="Next Rotation Keyframe"
-                        Command="{Binding GoToNextKeyframeCommand}" CommandParameter="{x:Static anim:AnimatedPropertyType.Rotation}">
-                  <Path Data="{StaticResource IconNextFrame}" Width="7" Height="7" Stretch="Uniform" Fill="{StaticResource StudioTextMutedBrush}" />
-                </Button>
-              </StackPanel>
-              <TextBlock Grid.Column="1" Text="Rotation (°)" Classes="section-label" />
-              <NumericUpDown Grid.Column="2" Classes="studio-num" Value="{Binding Rotation, Mode=TwoWay}" Minimum="-36000" Maximum="36000" Increment="1" FormatString="0.0" ClipValueToMinMax="True" />
-            </Grid>
-
-            <!-- Opacity (with keyframe controls) -->
-            <Grid ColumnDefinitions="Auto,68,*,6,56">
-              <StackPanel Orientation="Horizontal" Spacing="1" Margin="0,0,4,0">
-                <Button Classes="icon-btn" Width="16" Height="20" ToolTip.Tip="Previous Opacity Keyframe"
-                        Command="{Binding GoToPreviousKeyframeCommand}" CommandParameter="{x:Static anim:AnimatedPropertyType.Opacity}">
-                  <Path Data="{StaticResource IconPrevFrame}" Width="7" Height="7" Stretch="Uniform" Fill="{StaticResource StudioTextMutedBrush}" />
-                </Button>
-                <ToggleButton Classes="tool-btn" Width="20" Height="20" ToolTip.Tip="Add / Remove Opacity Keyframe at Playhead"
-                              IsChecked="{Binding HasOpacityKeyframe, Mode=OneWay}"
-                              Command="{Binding ToggleKeyframeCommand}" CommandParameter="{x:Static anim:AnimatedPropertyType.Opacity}">
-                  <Grid>
-                    <Path Data="{StaticResource IconKeyframe}" Width="9" Height="9" Stretch="Uniform"
-                          Fill="{StaticResource StudioKeyframeBrush}" IsVisible="{Binding HasOpacityKeyframe}" />
-                    <Path Data="{StaticResource IconKeyframe}" Width="9" Height="9" Stretch="Uniform"
-                          Fill="Transparent" Stroke="{StaticResource StudioTextMutedBrush}" StrokeThickness="1.2"
-                          IsVisible="{Binding !HasOpacityKeyframe}" />
-                  </Grid>
-                </ToggleButton>
-                <Button Classes="icon-btn" Width="16" Height="20" ToolTip.Tip="Next Opacity Keyframe"
-                        Command="{Binding GoToNextKeyframeCommand}" CommandParameter="{x:Static anim:AnimatedPropertyType.Opacity}">
-                  <Path Data="{StaticResource IconNextFrame}" Width="7" Height="7" Stretch="Uniform" Fill="{StaticResource StudioTextMutedBrush}" />
-                </Button>
-              </StackPanel>
-              <TextBlock Grid.Column="1" Text="Opacity" Classes="section-label" />
-              <Slider Grid.Column="2" Minimum="0" Maximum="100" Value="{Binding Opacity, Mode=TwoWay}" VerticalAlignment="Center" />
-              <NumericUpDown Grid.Column="4" Classes="studio-num" Value="{Binding OpacityNumeric, Mode=TwoWay}" Minimum="0" Maximum="100" Increment="1" FormatString="0" ClipValueToMinMax="True" />
-            </Grid>
-          </StackPanel>
-
-          <!-- Applied Effects Stack Section -->
-          <StackPanel Spacing="8" IsEnabled="{Binding CanEditSelectedLayer}">
-            <TextBlock Text="{Binding EffectsSectionHeader}"
-                       FontSize="10.5"
-                       FontWeight="SemiBold"
-                       LetterSpacing="0.8"
-                       Foreground="{StaticResource StudioTextMutedBrush}" />
-
-            <Border IsVisible="{Binding ShowNoEffectsHint}"
-                    Background="{StaticResource StudioBgHeaderBrush}"
+        <StackPanel Margin="9,8" Spacing="8">
+          <!-- CapCut-inspired Composition Details Card when NO layer is selected -->
+          <StackPanel IsVisible="{Binding !HasSelectedLayer}" Spacing="10">
+            <Border Background="{StaticResource StudioBgHeaderBrush}"
                     BorderBrush="{StaticResource StudioBorderSubtleBrush}"
                     BorderThickness="1"
-                    CornerRadius="3"
-                    Padding="8,7">
-              <TextBlock Text="No effects applied · Select or drag an effect from Effects &amp; Presets"
-                         FontSize="10.5"
-                         Foreground="{StaticResource StudioTextMutedBrush}"
-                         TextWrapping="Wrap" />
+                    CornerRadius="4"
+                    Padding="10,9">
+              <StackPanel Spacing="8">
+                <TextBlock Text="COMPOSITION DETAILS" Classes="section-heading" />
+                <Grid ColumnDefinitions="92,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto">
+                  <TextBlock Grid.Row="0" Text="Name" FontSize="11" Foreground="{StaticResource StudioTextMutedBrush}" Margin="0,2" />
+                  <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding ActiveCompName}" FontSize="11" FontWeight="Medium" Foreground="{StaticResource StudioTextPrimaryBrush}" Margin="0,2" TextTrimming="CharacterEllipsis" />
+
+                  <TextBlock Grid.Row="1" Text="Resolution" FontSize="11" Foreground="{StaticResource StudioTextMutedBrush}" Margin="0,2" />
+                  <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding ActiveCompResolution}" Classes="tabular-readout" FontSize="11" Margin="0,2" />
+
+                  <TextBlock Grid.Row="2" Text="Frame Rate" FontSize="11" Foreground="{StaticResource StudioTextMutedBrush}" Margin="0,2" />
+                  <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding ActiveCompFrameRate}" Classes="tabular-readout" FontSize="11" Margin="0,2" />
+
+                  <TextBlock Grid.Row="3" Text="Duration" FontSize="11" Foreground="{StaticResource StudioTextMutedBrush}" Margin="0,2" />
+                  <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding ActiveCompDuration}" Classes="tabular-readout" FontSize="11" Margin="0,2" />
+
+                  <TextBlock Grid.Row="4" Text="Layers" FontSize="11" Foreground="{StaticResource StudioTextMutedBrush}" Margin="0,2" />
+                  <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding ActiveCompLayerCount}" Classes="tabular-readout" FontSize="11" Margin="0,2" />
+                </Grid>
+              </StackPanel>
             </Border>
 
-            <ItemsControl ItemsSource="{Binding AppliedEffects}"
-                          IsVisible="{Binding HasAppliedEffects}">
-              <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="models:AppliedEffectItem">
-                  <Border Background="{StaticResource StudioBgHeaderBrush}"
-                          BorderBrush="{StaticResource StudioBorderSubtleBrush}"
-                          BorderThickness="1"
-                          CornerRadius="3"
-                          Margin="0,0,0,6"
-                          DragDrop.AllowDrop="True"
-                          PointerMoved="OnEffectCardPointerMoved"
-                          PointerReleased="OnEffectCardPointerReleased">
-                    <StackPanel>
-                      <!-- Effect Header: Drag Handle, Expand, Enable fx Toggle, Title, Up/Down, Remove -->
-                      <Border Padding="6,5"
-                              Background="{StaticResource StudioBgControlBrush}"
-                              CornerRadius="3,3,0,0"
-                              PointerPressed="OnEffectHeaderPointerPressed">
-                        <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto,Auto,Auto">
-                          <!-- Drag Reorder Handle -->
-                          <TextBlock Text="⋮⋮"
-                                     FontSize="11"
-                                     FontWeight="Bold"
-                                     Foreground="{StaticResource StudioTextMutedBrush}"
-                                     VerticalAlignment="Center"
-                                     Margin="0,0,5,0"
-                                     Cursor="SizeNorthSouth"
-                                     ToolTip.Tip="Drag to reorder effect" />
+            <TextBlock Text="Select any layer in the Timeline or Composition Viewer to inspect its transform, keyframes, and effects."
+                       FontSize="10.5"
+                       Foreground="{StaticResource StudioTextMutedBrush}"
+                       TextWrapping="Wrap"
+                       Margin="2,0" />
+          </StackPanel>
 
-                          <!-- Expand / Collapse -->
-                          <Button Grid.Column="1"
-                                  Classes="icon-btn"
-                                  Width="18"
-                                  Height="18"
-                                  Margin="0,0,4,0"
-                                  ToolTip.Tip="Expand / Collapse Effect Settings"
-                                  Command="{Binding ToggleExpandedCommand}">
-                            <Grid>
-                              <TextBlock Text="▾" FontSize="10" IsVisible="{Binding IsExpanded}" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                              <TextBlock Text="▸" FontSize="10" IsVisible="{Binding !IsExpanded}" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                            </Grid>
-                          </Button>
+          <!-- Active Layer Inspector -->
+          <StackPanel IsVisible="{Binding HasSelectedLayer}" Spacing="8">
+            <!-- Selected Layer Summary Banner -->
+            <Border Background="{StaticResource StudioBgHeaderBrush}"
+                    BorderBrush="{StaticResource StudioBorderSubtleBrush}"
+                    BorderThickness="1"
+                    CornerRadius="4"
+                    Padding="8,6">
+              <Grid ColumnDefinitions="Auto,*,Auto">
+                <Border Width="6" Height="16"
+                        CornerRadius="2"
+                        Margin="0,0,8,0"
+                        VerticalAlignment="Center"
+                        Background="{Binding SelectedLayerColorHex, Converter={x:Static conv:HexToBrushConverter.Instance}}" />
+                <TextBlock Grid.Column="1"
+                           Text="{Binding LayerHeader}"
+                           FontWeight="SemiBold"
+                           FontSize="11.5"
+                           TextTrimming="CharacterEllipsis"
+                           VerticalAlignment="Center" />
+                <Border Grid.Column="2"
+                        Background="{StaticResource StudioBgControlBrush}"
+                        BorderBrush="{StaticResource StudioBorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="3"
+                        Padding="6,1"
+                        Margin="6,0,0,0">
+                  <TextBlock Text="{Binding LayerTypeBadge}"
+                             FontSize="9.5"
+                             FontWeight="Medium"
+                             Foreground="{StaticResource StudioTextSecondaryBrush}" />
+                </Border>
+              </Grid>
+            </Border>
 
-                          <!-- Enable / Disable fx Toggle -->
-                          <ToggleButton Grid.Column="2"
-                                        Classes="tool-btn"
-                                        Width="22"
-                                        Height="18"
-                                        Margin="0,0,6,0"
-                                        IsChecked="{Binding IsEnabled, Mode=TwoWay}"
-                                        ToolTip.Tip="Enable / Bypass Effect">
-                            <TextBlock Text="fx"
-                                       FontSize="9.5"
-                                       FontWeight="Bold"
-                                       HorizontalAlignment="Center"
+            <!-- Text Content Section (Text Layers Only) -->
+            <StackPanel Spacing="5"
+                        IsVisible="{Binding IsTextLayerSelected}"
+                        IsEnabled="{Binding CanEditSelectedLayer}">
+              <TextBlock Text="TEXT CONTENT" Classes="section-heading" />
+              <TextBox Classes="studio-input"
+                       AcceptsReturn="True"
+                       TextWrapping="Wrap"
+                       MinHeight="34"
+                       MaxHeight="80"
+                       VerticalContentAlignment="Top"
+                       Watermark="Enter text content..."
+                       Text="{Binding TextContent, Mode=TwoWay}" />
+            </StackPanel>
+
+            <!-- Transform Section -->
+            <StackPanel Spacing="6" IsEnabled="{Binding CanEditSelectedLayer}">
+              <TextBlock Text="TRANSFORM" Classes="section-heading" />
+
+              <!-- Position X -->
+              <Grid ColumnDefinitions="Auto,68,*">
+                <StackPanel Orientation="Horizontal" Spacing="1" Margin="0,0,4,0">
+                  <Button Classes="icon-btn" Width="15" Height="20" ToolTip.Tip="Previous Position X Keyframe"
+                          Command="{Binding GoToPreviousKeyframeCommand}" CommandParameter="{x:Static anim:AnimatedPropertyType.PositionX}">
+                    <Path Data="{StaticResource IconPrevFrame}" Width="6.5" Height="6.5" Stretch="Uniform" Fill="{StaticResource StudioTextMutedBrush}" />
+                  </Button>
+                  <ToggleButton Classes="tool-btn" Width="19" Height="20" ToolTip.Tip="Toggle Position X Keyframe at Playhead"
+                                IsChecked="{Binding HasPositionXKeyframe, Mode=OneWay}"
+                                Command="{Binding ToggleKeyframeCommand}" CommandParameter="{x:Static anim:AnimatedPropertyType.PositionX}">
+                    <Grid>
+                      <Path Data="{StaticResource IconKeyframe}" Width="8.5" Height="8.5" Stretch="Uniform"
+                            Fill="{StaticResource StudioKeyframeBrush}" IsVisible="{Binding HasPositionXKeyframe}" />
+                      <Path Data="{StaticResource IconKeyframe}" Width="8.5" Height="8.5" Stretch="Uniform"
+                            Fill="Transparent" Stroke="{StaticResource StudioTextMutedBrush}" StrokeThickness="1.2"
+                            IsVisible="{Binding !HasPositionXKeyframe}" />
+                    </Grid>
+                  </ToggleButton>
+                  <Button Classes="icon-btn" Width="15" Height="20" ToolTip.Tip="Next Position X Keyframe"
+                          Command="{Binding GoToNextKeyframeCommand}" CommandParameter="{x:Static anim:AnimatedPropertyType.PositionX}">
+                    <Path Data="{StaticResource IconNextFrame}" Width="6.5" Height="6.5" Stretch="Uniform" Fill="{StaticResource StudioTextMutedBrush}" />
+                  </Button>
+                </StackPanel>
+                <TextBlock Grid.Column="1" Text="Position X" Classes="section-label" />
+                <NumericUpDown Grid.Column="2" Classes="studio-num" Value="{Binding PositionX, Mode=TwoWay}" Minimum="-10000" Maximum="10000" Increment="1" FormatString="0.0" ClipValueToMinMax="True" />
+              </Grid>
+
+              <!-- Position Y -->
+              <Grid ColumnDefinitions="Auto,68,*">
+                <StackPanel Orientation="Horizontal" Spacing="1" Margin="0,0,4,0">
+                  <Button Classes="icon-btn" Width="15" Height="20" ToolTip.Tip="Previous Position Y Keyframe"
+                          Command="{Binding GoToPreviousKeyframeCommand}" CommandParameter="{x:Static anim:AnimatedPropertyType.PositionY}">
+                    <Path Data="{StaticResource IconPrevFrame}" Width="6.5" Height="6.5" Stretch="Uniform" Fill="{StaticResource StudioTextMutedBrush}" />
+                  </Button>
+                  <ToggleButton Classes="tool-btn" Width="19" Height="20" ToolTip.Tip="Toggle Position Y Keyframe at Playhead"
+                                IsChecked="{Binding HasPositionYKeyframe, Mode=OneWay}"
+                                Command="{Binding ToggleKeyframeCommand}" CommandParameter="{x:Static anim:AnimatedPropertyType.PositionY}">
+                    <Grid>
+                      <Path Data="{StaticResource IconKeyframe}" Width="8.5" Height="8.5" Stretch="Uniform"
+                            Fill="{StaticResource StudioKeyframeBrush}" IsVisible="{Binding HasPositionYKeyframe}" />
+                      <Path Data="{StaticResource IconKeyframe}" Width="8.5" Height="8.5" Stretch="Uniform"
+                            Fill="Transparent" Stroke="{StaticResource StudioTextMutedBrush}" StrokeThickness="1.2"
+                            IsVisible="{Binding !HasPositionYKeyframe}" />
+                    </Grid>
+                  </ToggleButton>
+                  <Button Classes="icon-btn" Width="15" Height="20" ToolTip.Tip="Next Position Y Keyframe"
+                          Command="{Binding GoToNextKeyframeCommand}" CommandParameter="{x:Static anim:AnimatedPropertyType.PositionY}">
+                    <Path Data="{StaticResource IconNextFrame}" Width="6.5" Height="6.5" Stretch="Uniform" Fill="{StaticResource StudioTextMutedBrush}" />
+                  </Button>
+                </StackPanel>
+                <TextBlock Grid.Column="1" Text="Position Y" Classes="section-label" />
+                <NumericUpDown Grid.Column="2" Classes="studio-num" Value="{Binding PositionY, Mode=TwoWay}" Minimum="-10000" Maximum="10000" Increment="1" FormatString="0.0" ClipValueToMinMax="True" />
+              </Grid>
+
+              <!-- Scale X (with Constrain Proportions Link) -->
+              <Grid ColumnDefinitions="Auto,68,*,Auto">
+                <StackPanel Orientation="Horizontal" Spacing="1" Margin="0,0,4,0">
+                  <Button Classes="icon-btn" Width="15" Height="20" ToolTip.Tip="Previous Scale X Keyframe"
+                          Command="{Binding GoToPreviousKeyframeCommand}" CommandParameter="{x:Static anim:AnimatedPropertyType.ScaleX}">
+                    <Path Data="{StaticResource IconPrevFrame}" Width="6.5" Height="6.5" Stretch="Uniform" Fill="{StaticResource StudioTextMutedBrush}" />
+                  </Button>
+                  <ToggleButton Classes="tool-btn" Width="19" Height="20" ToolTip.Tip="Toggle Scale X Keyframe at Playhead"
+                                IsChecked="{Binding HasScaleXKeyframe, Mode=OneWay}"
+                                Command="{Binding ToggleKeyframeCommand}" CommandParameter="{x:Static anim:AnimatedPropertyType.ScaleX}">
+                    <Grid>
+                      <Path Data="{StaticResource IconKeyframe}" Width="8.5" Height="8.5" Stretch="Uniform"
+                            Fill="{StaticResource StudioKeyframeBrush}" IsVisible="{Binding HasScaleXKeyframe}" />
+                      <Path Data="{StaticResource IconKeyframe}" Width="8.5" Height="8.5" Stretch="Uniform"
+                            Fill="Transparent" Stroke="{StaticResource StudioTextMutedBrush}" StrokeThickness="1.2"
+                            IsVisible="{Binding !HasScaleXKeyframe}" />
+                    </Grid>
+                  </ToggleButton>
+                  <Button Classes="icon-btn" Width="15" Height="20" ToolTip.Tip="Next Scale X Keyframe"
+                          Command="{Binding GoToNextKeyframeCommand}" CommandParameter="{x:Static anim:AnimatedPropertyType.ScaleX}">
+                    <Path Data="{StaticResource IconNextFrame}" Width="6.5" Height="6.5" Stretch="Uniform" Fill="{StaticResource StudioTextMutedBrush}" />
+                  </Button>
+                </StackPanel>
+                <TextBlock Grid.Column="1" Text="Scale X (%)" Classes="section-label" />
+                <NumericUpDown Grid.Column="2" Classes="studio-num" Value="{Binding ScaleX, Mode=TwoWay}" Minimum="-10000" Maximum="10000" Increment="1" FormatString="0.0" ClipValueToMinMax="True" />
+                <ToggleButton Grid.Column="3" Classes="tool-btn" Width="24" Height="24" Margin="4,0,0,0"
+                              IsChecked="{Binding IsUniformScaleLinked, Mode=TwoWay}" ToolTip.Tip="Link Uniform Scale X / Y">
+                  <Path Data="{StaticResource IconLink}" Width="11.5" Height="11.5" Stretch="Uniform" Stroke="{StaticResource StudioTextSecondaryBrush}" StrokeThickness="1.35" />
+                </ToggleButton>
+              </Grid>
+
+              <!-- Scale Y -->
+              <Grid ColumnDefinitions="Auto,68,*">
+                <StackPanel Orientation="Horizontal" Spacing="1" Margin="0,0,4,0">
+                  <Button Classes="icon-btn" Width="15" Height="20" ToolTip.Tip="Previous Scale Y Keyframe"
+                          Command="{Binding GoToPreviousKeyframeCommand}" CommandParameter="{x:Static anim:AnimatedPropertyType.ScaleY}">
+                    <Path Data="{StaticResource IconPrevFrame}" Width="6.5" Height="6.5" Stretch="Uniform" Fill="{StaticResource StudioTextMutedBrush}" />
+                  </Button>
+                  <ToggleButton Classes="tool-btn" Width="19" Height="20" ToolTip.Tip="Toggle Scale Y Keyframe at Playhead"
+                                IsChecked="{Binding HasScaleYKeyframe, Mode=OneWay}"
+                                Command="{Binding ToggleKeyframeCommand}" CommandParameter="{x:Static anim:AnimatedPropertyType.ScaleY}">
+                    <Grid>
+                      <Path Data="{StaticResource IconKeyframe}" Width="8.5" Height="8.5" Stretch="Uniform"
+                            Fill="{StaticResource StudioKeyframeBrush}" IsVisible="{Binding HasScaleYKeyframe}" />
+                      <Path Data="{StaticResource IconKeyframe}" Width="8.5" Height="8.5" Stretch="Uniform"
+                            Fill="Transparent" Stroke="{StaticResource StudioTextMutedBrush}" StrokeThickness="1.2"
+                            IsVisible="{Binding !HasScaleYKeyframe}" />
+                    </Grid>
+                  </ToggleButton>
+                  <Button Classes="icon-btn" Width="15" Height="20" ToolTip.Tip="Next Scale Y Keyframe"
+                          Command="{Binding GoToNextKeyframeCommand}" CommandParameter="{x:Static anim:AnimatedPropertyType.ScaleY}">
+                    <Path Data="{StaticResource IconNextFrame}" Width="6.5" Height="6.5" Stretch="Uniform" Fill="{StaticResource StudioTextMutedBrush}" />
+                  </Button>
+                </StackPanel>
+                <TextBlock Grid.Column="1" Text="Scale Y (%)" Classes="section-label" />
+                <NumericUpDown Grid.Column="2" Classes="studio-num" Value="{Binding ScaleY, Mode=TwoWay}" Minimum="-10000" Maximum="10000" Increment="1" FormatString="0.0" ClipValueToMinMax="True" />
+              </Grid>
+
+              <!-- Rotation -->
+              <Grid ColumnDefinitions="Auto,68,*">
+                <StackPanel Orientation="Horizontal" Spacing="1" Margin="0,0,4,0">
+                  <Button Classes="icon-btn" Width="15" Height="20" ToolTip.Tip="Previous Rotation Keyframe"
+                          Command="{Binding GoToPreviousKeyframeCommand}" CommandParameter="{x:Static anim:AnimatedPropertyType.Rotation}">
+                    <Path Data="{StaticResource IconPrevFrame}" Width="6.5" Height="6.5" Stretch="Uniform" Fill="{StaticResource StudioTextMutedBrush}" />
+                  </Button>
+                  <ToggleButton Classes="tool-btn" Width="19" Height="20" ToolTip.Tip="Toggle Rotation Keyframe at Playhead"
+                                IsChecked="{Binding HasRotationKeyframe, Mode=OneWay}"
+                                Command="{Binding ToggleKeyframeCommand}" CommandParameter="{x:Static anim:AnimatedPropertyType.Rotation}">
+                    <Grid>
+                      <Path Data="{StaticResource IconKeyframe}" Width="8.5" Height="8.5" Stretch="Uniform"
+                            Fill="{StaticResource StudioKeyframeBrush}" IsVisible="{Binding HasRotationKeyframe}" />
+                      <Path Data="{StaticResource IconKeyframe}" Width="8.5" Height="8.5" Stretch="Uniform"
+                            Fill="Transparent" Stroke="{StaticResource StudioTextMutedBrush}" StrokeThickness="1.2"
+                            IsVisible="{Binding !HasRotationKeyframe}" />
+                    </Grid>
+                  </ToggleButton>
+                  <Button Classes="icon-btn" Width="15" Height="20" ToolTip.Tip="Next Rotation Keyframe"
+                          Command="{Binding GoToNextKeyframeCommand}" CommandParameter="{x:Static anim:AnimatedPropertyType.Rotation}">
+                    <Path Data="{StaticResource IconNextFrame}" Width="6.5" Height="6.5" Stretch="Uniform" Fill="{StaticResource StudioTextMutedBrush}" />
+                  </Button>
+                </StackPanel>
+                <TextBlock Grid.Column="1" Text="Rotation (°)" Classes="section-label" />
+                <NumericUpDown Grid.Column="2" Classes="studio-num" Value="{Binding Rotation, Mode=TwoWay}" Minimum="-36000" Maximum="36000" Increment="1" FormatString="0.0" ClipValueToMinMax="True" />
+              </Grid>
+
+              <!-- Opacity -->
+              <Grid ColumnDefinitions="Auto,68,*,6,52">
+                <StackPanel Orientation="Horizontal" Spacing="1" Margin="0,0,4,0">
+                  <Button Classes="icon-btn" Width="15" Height="20" ToolTip.Tip="Previous Opacity Keyframe"
+                          Command="{Binding GoToPreviousKeyframeCommand}" CommandParameter="{x:Static anim:AnimatedPropertyType.Opacity}">
+                    <Path Data="{StaticResource IconPrevFrame}" Width="6.5" Height="6.5" Stretch="Uniform" Fill="{StaticResource StudioTextMutedBrush}" />
+                  </Button>
+                  <ToggleButton Classes="tool-btn" Width="19" Height="20" ToolTip.Tip="Toggle Opacity Keyframe at Playhead"
+                                IsChecked="{Binding HasOpacityKeyframe, Mode=OneWay}"
+                                Command="{Binding ToggleKeyframeCommand}" CommandParameter="{x:Static anim:AnimatedPropertyType.Opacity}">
+                    <Grid>
+                      <Path Data="{StaticResource IconKeyframe}" Width="8.5" Height="8.5" Stretch="Uniform"
+                            Fill="{StaticResource StudioKeyframeBrush}" IsVisible="{Binding HasOpacityKeyframe}" />
+                      <Path Data="{StaticResource IconKeyframe}" Width="8.5" Height="8.5" Stretch="Uniform"
+                            Fill="Transparent" Stroke="{StaticResource StudioTextMutedBrush}" StrokeThickness="1.2"
+                            IsVisible="{Binding !HasOpacityKeyframe}" />
+                    </Grid>
+                  </ToggleButton>
+                  <Button Classes="icon-btn" Width="15" Height="20" ToolTip.Tip="Next Opacity Keyframe"
+                          Command="{Binding GoToNextKeyframeCommand}" CommandParameter="{x:Static anim:AnimatedPropertyType.Opacity}">
+                    <Path Data="{StaticResource IconNextFrame}" Width="6.5" Height="6.5" Stretch="Uniform" Fill="{StaticResource StudioTextMutedBrush}" />
+                  </Button>
+                </StackPanel>
+                <TextBlock Grid.Column="1" Text="Opacity" Classes="section-label" />
+                <Slider Grid.Column="2" Classes="studio-slider" Minimum="0" Maximum="100" Value="{Binding Opacity, Mode=TwoWay}" />
+                <NumericUpDown Grid.Column="4" Classes="studio-num" Value="{Binding OpacityNumeric, Mode=TwoWay}" Minimum="0" Maximum="100" Increment="1" FormatString="0" ClipValueToMinMax="True" />
+              </Grid>
+
+              <!-- Anchor Point X / Y (cleanly aligned below main transform rows) -->
+              <Grid ColumnDefinitions="55,68,*,6,*">
+                <TextBlock Grid.Column="1" Text="Anchor Pt" Classes="section-label" />
+                <Grid Grid.Column="2" ColumnDefinitions="14,*">
+                  <TextBlock Text="X" FontSize="10" Foreground="{StaticResource StudioTextMutedBrush}" VerticalAlignment="Center" />
+                  <NumericUpDown Grid.Column="1" Classes="studio-num" Value="{Binding AnchorPointX, Mode=TwoWay}" Minimum="-10000" Maximum="10000" Increment="1" FormatString="0.0" ClipValueToMinMax="True" />
+                </Grid>
+                <Grid Grid.Column="4" ColumnDefinitions="14,*">
+                  <TextBlock Text="Y" FontSize="10" Foreground="{StaticResource StudioTextMutedBrush}" VerticalAlignment="Center" />
+                  <NumericUpDown Grid.Column="1" Classes="studio-num" Value="{Binding AnchorPointY, Mode=TwoWay}" Minimum="-10000" Maximum="10000" Increment="1" FormatString="0.0" ClipValueToMinMax="True" />
+                </Grid>
+              </Grid>
+            </StackPanel>
+
+            <!-- Divider -->
+            <Border Height="1" Background="{StaticResource StudioBorderSubtleBrush}" Margin="0,2" />
+
+            <!-- Applied Effects Stack Section -->
+            <StackPanel Spacing="7" IsEnabled="{Binding CanEditSelectedLayer}">
+              <TextBlock Text="{Binding EffectsSectionHeader}" Classes="section-heading" />
+
+              <Border IsVisible="{Binding ShowNoEffectsHint}"
+                      Background="{StaticResource StudioBgCanvasBrush}"
+                      BorderBrush="{StaticResource StudioBorderSubtleBrush}"
+                      BorderThickness="1"
+                      CornerRadius="4"
+                      Padding="10,8">
+                <TextBlock Text="No effects applied · Click + or drag an effect from Effects &amp; Presets below"
+                           FontSize="10.5"
+                           Foreground="{StaticResource StudioTextMutedBrush}"
+                           TextWrapping="Wrap" />
+              </Border>
+
+              <ItemsControl ItemsSource="{Binding AppliedEffects}"
+                            IsVisible="{Binding HasAppliedEffects}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="models:AppliedEffectItem">
+                    <Border Background="{StaticResource StudioBgCanvasBrush}"
+                            BorderBrush="{StaticResource StudioBorderBrush}"
+                            BorderThickness="1"
+                            CornerRadius="4"
+                            Margin="0,0,0,6"
+                            DragDrop.AllowDrop="True"
+                            PointerMoved="OnEffectCardPointerMoved"
+                            PointerReleased="OnEffectCardPointerReleased">
+                      <StackPanel>
+                        <!-- Effect Header with Crisp Vector Icons -->
+                        <Border Padding="6,5"
+                                Background="{StaticResource StudioBgHeaderBrush}"
+                                BorderBrush="{StaticResource StudioBorderSubtleBrush}"
+                                BorderThickness="0,0,0,1"
+                                CornerRadius="4,4,0,0"
+                                PointerPressed="OnEffectHeaderPointerPressed">
+                          <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto,Auto,Auto">
+                            <!-- Drag Reorder Handle -->
+                            <Path Data="{StaticResource IconGrip}"
+                                  Width="10" Height="11" Stretch="Uniform"
+                                  Stroke="{StaticResource StudioTextMutedBrush}"
+                                  StrokeThickness="1.8"
+                                  StrokeLineCap="Round"
+                                  VerticalAlignment="Center"
+                                  Margin="0,0,5,0"
+                                  Cursor="SizeNorthSouth"
+                                  ToolTip.Tip="Drag to reorder effect" />
+
+                            <!-- Expand / Collapse -->
+                            <Button Grid.Column="1"
+                                    Classes="icon-btn"
+                                    Width="18"
+                                    Height="18"
+                                    Margin="0,0,4,0"
+                                    ToolTip.Tip="Expand / Collapse Effect Parameters"
+                                    Command="{Binding ToggleExpandedCommand}">
+                              <Grid>
+                                <Path Data="{StaticResource IconChevronDown}" Width="8" Height="8" Stretch="Uniform"
+                                      Stroke="{StaticResource StudioTextSecondaryBrush}" StrokeThickness="1.5" StrokeLineCap="Round"
+                                      IsVisible="{Binding IsExpanded}" />
+                                <Path Data="{StaticResource IconChevronRight}" Width="8" Height="8" Stretch="Uniform"
+                                      Stroke="{StaticResource StudioTextSecondaryBrush}" StrokeThickness="1.5" StrokeLineCap="Round"
+                                      IsVisible="{Binding !IsExpanded}" />
+                              </Grid>
+                            </Button>
+
+                            <!-- Enable / Bypass fx Toggle -->
+                            <ToggleButton Grid.Column="2"
+                                          Classes="tool-btn"
+                                          Width="22"
+                                          Height="18"
+                                          Margin="0,0,6,0"
+                                          IsChecked="{Binding IsEnabled, Mode=TwoWay}"
+                                          ToolTip.Tip="Enable / Bypass Effect">
+                              <Path Data="{StaticResource IconFx}" Width="10" Height="10" Stretch="Uniform"
+                                    Stroke="{StaticResource StudioTextSecondaryBrush}" StrokeThickness="1.4" StrokeLineCap="Round" />
+                            </ToggleButton>
+
+                            <!-- Effect Title -->
+                            <TextBlock Grid.Column="3"
+                                       Text="{Binding HeaderTitle}"
+                                       FontSize="11"
+                                       FontWeight="SemiBold"
+                                       Foreground="{StaticResource StudioTextPrimaryBrush}"
+                                       TextTrimming="CharacterEllipsis"
                                        VerticalAlignment="Center" />
-                          </ToggleButton>
 
-                          <!-- Effect Title -->
-                          <TextBlock Grid.Column="3"
-                                     Text="{Binding HeaderTitle}"
-                                     FontSize="11"
-                                     FontWeight="SemiBold"
-                                     Foreground="{StaticResource StudioTextPrimaryBrush}"
-                                     TextTrimming="CharacterEllipsis"
-                                     VerticalAlignment="Center" />
+                            <!-- Move Up -->
+                            <Button Grid.Column="4"
+                                    Classes="icon-btn"
+                                    Width="18"
+                                    Height="18"
+                                    ToolTip.Tip="Move Effect Up"
+                                    Command="{Binding MoveUpCommand}">
+                              <Path Data="{StaticResource IconChevronUp}" Width="8" Height="8" Stretch="Uniform"
+                                    Stroke="{StaticResource StudioTextSecondaryBrush}" StrokeThickness="1.4" StrokeLineCap="Round" />
+                            </Button>
 
-                          <!-- Move Up -->
-                          <Button Grid.Column="4"
-                                  Classes="icon-btn"
-                                  Width="18"
-                                  Height="18"
-                                  ToolTip.Tip="Move Effect Up"
-                                  Command="{Binding MoveUpCommand}">
-                            <TextBlock Text="▲" FontSize="8" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                          </Button>
+                            <!-- Move Down -->
+                            <Button Grid.Column="5"
+                                    Classes="icon-btn"
+                                    Width="18"
+                                    Height="18"
+                                    Margin="1,0"
+                                    ToolTip.Tip="Move Effect Down"
+                                    Command="{Binding MoveDownCommand}">
+                              <Path Data="{StaticResource IconChevronDown}" Width="8" Height="8" Stretch="Uniform"
+                                    Stroke="{StaticResource StudioTextSecondaryBrush}" StrokeThickness="1.4" StrokeLineCap="Round" />
+                            </Button>
 
-                          <!-- Move Down -->
-                          <Button Grid.Column="5"
-                                  Classes="icon-btn"
-                                  Width="18"
-                                  Height="18"
-                                  Margin="2,0"
-                                  ToolTip.Tip="Move Effect Down"
-                                  Command="{Binding MoveDownCommand}">
-                            <TextBlock Text="▼" FontSize="8" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                          </Button>
+                            <!-- Remove Effect -->
+                            <Button Grid.Column="6"
+                                    Classes="icon-btn"
+                                    Width="18"
+                                    Height="18"
+                                    ToolTip.Tip="Remove Effect"
+                                    Command="{Binding RemoveCommand}">
+                              <Path Data="{StaticResource IconClose}" Width="8" Height="8" Stretch="Uniform"
+                                    Stroke="{StaticResource StudioTextSecondaryBrush}" StrokeThickness="1.5" StrokeLineCap="Round" />
+                            </Button>
+                          </Grid>
+                        </Border>
 
-                          <!-- Remove Effect -->
-                          <Button Grid.Column="6"
-                                  Classes="icon-btn"
-                                  Width="18"
-                                  Height="18"
-                                  ToolTip.Tip="Remove Effect"
-                                  Command="{Binding RemoveCommand}">
-                            <TextBlock Text="✕" FontSize="9.5" Foreground="{StaticResource StudioTextSecondaryBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                          </Button>
-                        </Grid>
-                      </Border>
+                        <!-- Collapsible Effect Parameters -->
+                        <ItemsControl ItemsSource="{Binding Parameters}"
+                                      IsVisible="{Binding IsExpanded}"
+                                      Margin="8,8,8,4">
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="models:AppliedEffectParameterItem">
+                              <StackPanel Margin="0,0,0,6">
+                                <!-- Numeric / Slider Parameter -->
+                                <Grid IsVisible="{Binding IsFloat}"
+                                      ColumnDefinitions="Auto,76,*,6,56">
+                                  <StackPanel Orientation="Horizontal"
+                                              Spacing="1"
+                                              Margin="0,0,4,0"
+                                              IsVisible="{Binding IsAnimatable}">
+                                    <Button Classes="icon-btn" Width="14" Height="20"
+                                            ToolTip.Tip="Previous Keyframe"
+                                            Command="{Binding GoToPreviousKeyframeCommand}">
+                                      <Path Data="{StaticResource IconPrevFrame}" Width="6" Height="6" Stretch="Uniform" Fill="{StaticResource StudioTextMutedBrush}" />
+                                    </Button>
+                                    <ToggleButton Classes="tool-btn" Width="18" Height="20"
+                                                  ToolTip.Tip="Toggle Keyframe at Playhead"
+                                                  IsChecked="{Binding HasKeyframeAtPlayhead, Mode=OneWay}"
+                                                  Command="{Binding ToggleKeyframeCommand}">
+                                      <Grid>
+                                        <Path Data="{StaticResource IconKeyframe}" Width="8" Height="8" Stretch="Uniform"
+                                              Fill="{StaticResource StudioKeyframeBrush}" IsVisible="{Binding HasKeyframeAtPlayhead}" />
+                                        <Path Data="{StaticResource IconKeyframe}" Width="8" Height="8" Stretch="Uniform"
+                                              Fill="Transparent" Stroke="{StaticResource StudioTextMutedBrush}" StrokeThickness="1.2"
+                                              IsVisible="{Binding !HasKeyframeAtPlayhead}" />
+                                      </Grid>
+                                    </ToggleButton>
+                                    <Button Classes="icon-btn" Width="14" Height="20"
+                                            ToolTip.Tip="Next Keyframe"
+                                            Command="{Binding GoToNextKeyframeCommand}">
+                                      <Path Data="{StaticResource IconNextFrame}" Width="6" Height="6" Stretch="Uniform" Fill="{StaticResource StudioTextMutedBrush}" />
+                                    </Button>
+                                  </StackPanel>
 
-                      <!-- Collapsible Effect Parameters -->
-                      <ItemsControl ItemsSource="{Binding Parameters}"
-                                    IsVisible="{Binding IsExpanded}"
-                                    Margin="8,8,8,6">
-                        <ItemsControl.ItemTemplate>
-                          <DataTemplate x:DataType="models:AppliedEffectParameterItem">
-                            <StackPanel Margin="0,0,0,6">
-                              <!-- Numeric / Slider Parameter (with Keyframe controls) -->
-                              <Grid IsVisible="{Binding IsFloat}"
-                                    ColumnDefinitions="Auto,76,*,6,58">
-                                <StackPanel Orientation="Horizontal"
-                                            Spacing="1"
-                                            Margin="0,0,4,0"
-                                            IsVisible="{Binding IsAnimatable}">
-                                  <Button Classes="icon-btn" Width="15" Height="20"
-                                          ToolTip.Tip="Previous Keyframe"
-                                          Command="{Binding GoToPreviousKeyframeCommand}">
-                                    <Path Data="{StaticResource IconPrevFrame}" Width="6.5" Height="6.5" Stretch="Uniform" Fill="{StaticResource StudioTextMutedBrush}" />
-                                  </Button>
-                                  <ToggleButton Classes="tool-btn" Width="19" Height="20"
-                                                ToolTip.Tip="Add / Remove Keyframe at Playhead"
-                                                IsChecked="{Binding HasKeyframeAtPlayhead, Mode=OneWay}"
-                                                Command="{Binding ToggleKeyframeCommand}">
-                                    <Grid>
-                                      <Path Data="{StaticResource IconKeyframe}" Width="8.5" Height="8.5" Stretch="Uniform"
-                                            Fill="{StaticResource StudioKeyframeBrush}" IsVisible="{Binding HasKeyframeAtPlayhead}" />
-                                      <Path Data="{StaticResource IconKeyframe}" Width="8.5" Height="8.5" Stretch="Uniform"
-                                            Fill="Transparent" Stroke="{StaticResource StudioTextMutedBrush}" StrokeThickness="1.2"
-                                            IsVisible="{Binding !HasKeyframeAtPlayhead}" />
-                                    </Grid>
-                                  </ToggleButton>
-                                  <Button Classes="icon-btn" Width="15" Height="20"
-                                          ToolTip.Tip="Next Keyframe"
-                                          Command="{Binding GoToNextKeyframeCommand}">
-                                    <Path Data="{StaticResource IconNextFrame}" Width="6.5" Height="6.5" Stretch="Uniform" Fill="{StaticResource StudioTextMutedBrush}" />
-                                  </Button>
-                                </StackPanel>
+                                  <TextBlock Grid.Column="1"
+                                             Text="{Binding DisplayName}"
+                                             Classes="section-label"
+                                             FontSize="10.5"
+                                             TextTrimming="CharacterEllipsis" />
 
-                                <TextBlock Grid.Column="1"
-                                           Text="{Binding DisplayName}"
-                                           Classes="section-label"
-                                           FontSize="10.5"
-                                           TextTrimming="CharacterEllipsis" />
+                                  <Slider Grid.Column="2"
+                                          Classes="studio-slider"
+                                          IsVisible="{Binding ShowSlider}"
+                                          Minimum="{Binding MinDouble}"
+                                          Maximum="{Binding MaxDouble}"
+                                          Value="{Binding SliderValue, Mode=TwoWay}" />
 
-                                <Slider Grid.Column="2"
-                                        IsVisible="{Binding ShowSlider}"
-                                        Minimum="{Binding MinDouble}"
-                                        Maximum="{Binding MaxDouble}"
-                                        Value="{Binding SliderValue, Mode=TwoWay}"
-                                        VerticalAlignment="Center" />
+                                  <NumericUpDown Grid.Column="4"
+                                                 Classes="studio-num"
+                                                 Value="{Binding NumericValue, Mode=TwoWay}"
+                                                 Minimum="{Binding MinDecimal}"
+                                                 Maximum="{Binding MaxDecimal}"
+                                                 Increment="{Binding IncrementDecimal}"
+                                                 FormatString="{Binding FormatString}"
+                                                 ClipValueToMinMax="True" />
+                                </Grid>
 
-                                <NumericUpDown Grid.Column="4"
-                                               Classes="studio-num"
-                                               Value="{Binding NumericValue, Mode=TwoWay}"
-                                               Minimum="{Binding MinDecimal}"
-                                               Maximum="{Binding MaxDecimal}"
-                                               Increment="{Binding IncrementDecimal}"
-                                               FormatString="{Binding FormatString}"
-                                               ClipValueToMinMax="True" />
-                              </Grid>
+                                <!-- Enum Dropdown Parameter -->
+                                <Grid IsVisible="{Binding IsEnum}"
+                                      ColumnDefinitions="84,*">
+                                  <TextBlock Text="{Binding DisplayName}"
+                                             Classes="section-label"
+                                             FontSize="10.5" />
+                                  <ComboBox Grid.Column="1"
+                                            Classes="studio-combo"
+                                            HorizontalAlignment="Stretch"
+                                            ItemsSource="{Binding EnumOptions}"
+                                            SelectedIndex="{Binding SelectedEnumIndex, Mode=TwoWay}" />
+                                </Grid>
 
-                              <!-- Enum Dropdown Parameter -->
-                              <Grid IsVisible="{Binding IsEnum}"
-                                    ColumnDefinitions="84,*">
-                                <TextBlock Text="{Binding DisplayName}"
-                                           Classes="section-label"
-                                           FontSize="10.5" />
-                                <ComboBox Grid.Column="1"
-                                          Classes="studio-combo"
-                                          HorizontalAlignment="Stretch"
-                                          ItemsSource="{Binding EnumOptions}"
-                                          SelectedIndex="{Binding SelectedEnumIndex, Mode=TwoWay}" />
-                              </Grid>
-
-                              <!-- Color Swatch + Hex Input + Quick Presets Parameter -->
-                              <Grid IsVisible="{Binding IsColor}"
-                                    ColumnDefinitions="84,22,78,*">
-                                <TextBlock Text="{Binding DisplayName}"
-                                           Classes="section-label"
-                                           FontSize="10.5" />
-                                <Border Grid.Column="1"
-                                        Width="18"
-                                        Height="18"
-                                        CornerRadius="2"
-                                        BorderBrush="{StaticResource StudioBorderBrush}"
-                                        BorderThickness="1"
-                                        VerticalAlignment="Center"
-                                        Background="{Binding ColorHex, Converter={x:Static conv:HexToBrushConverter.Instance}}" />
-                                <TextBox Grid.Column="2"
-                                         Classes="studio-input"
-                                         Margin="4,0"
-                                         FontSize="10.5"
-                                         Text="{Binding ColorHex, Mode=TwoWay}" />
-                                <ItemsControl Grid.Column="3"
-                                              ItemsSource="{Binding ColorPresets}"
-                                              VerticalAlignment="Center">
-                                  <ItemsControl.ItemsPanel>
-                                    <ItemsPanelTemplate>
-                                      <StackPanel Orientation="Horizontal" Spacing="3" />
-                                    </ItemsPanelTemplate>
-                                  </ItemsControl.ItemsPanel>
-                                  <ItemsControl.ItemTemplate>
-                                    <DataTemplate x:DataType="x:String">
-                                      <Button Width="13"
-                                              Height="13"
-                                              Padding="0"
-                                              CornerRadius="2"
-                                              BorderThickness="1"
-                                              BorderBrush="#55FFFFFF"
-                                              Background="{Binding Converter={x:Static conv:HexToBrushConverter.Instance}}"
-                                              Command="{Binding $parent[ItemsControl].((models:AppliedEffectParameterItem)DataContext).PickPresetColorCommand}"
-                                              CommandParameter="{Binding}" />
-                                    </DataTemplate>
-                                  </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                              </Grid>
-                            </StackPanel>
-                          </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                      </ItemsControl>
-                    </StackPanel>
-                  </Border>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
+                                <!-- Color Swatch + Hex Input + Quick Presets -->
+                                <Grid IsVisible="{Binding IsColor}"
+                                      ColumnDefinitions="84,22,74,*">
+                                  <TextBlock Text="{Binding DisplayName}"
+                                             Classes="section-label"
+                                             FontSize="10.5" />
+                                  <Border Grid.Column="1"
+                                          Width="18"
+                                          Height="18"
+                                          CornerRadius="3"
+                                          BorderBrush="{StaticResource StudioBorderBrush}"
+                                          BorderThickness="1"
+                                          VerticalAlignment="Center"
+                                          Background="{Binding ColorHex, Converter={x:Static conv:HexToBrushConverter.Instance}}" />
+                                  <TextBox Grid.Column="2"
+                                           Classes="studio-input"
+                                           Margin="4,0"
+                                           FontSize="10"
+                                           Text="{Binding ColorHex, Mode=TwoWay}" />
+                                  <ItemsControl Grid.Column="3"
+                                                ItemsSource="{Binding ColorPresets}"
+                                                VerticalAlignment="Center">
+                                    <ItemsControl.ItemsPanel>
+                                      <ItemsPanelTemplate>
+                                        <StackPanel Orientation="Horizontal" Spacing="3" />
+                                      </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                      <DataTemplate x:DataType="x:String">
+                                        <Button Width="13"
+                                                Height="13"
+                                                Padding="0"
+                                                CornerRadius="2"
+                                                BorderThickness="1"
+                                                BorderBrush="#55FFFFFF"
+                                                Cursor="Hand"
+                                                Background="{Binding Converter={x:Static conv:HexToBrushConverter.Instance}}"
+                                                Command="{Binding $parent[ItemsControl].((models:AppliedEffectParameterItem)DataContext).PickPresetColorCommand}"
+                                                CommandParameter="{Binding}" />
+                                      </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                  </ItemsControl>
+                                </Grid>
+                              </StackPanel>
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                      </StackPanel>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
           </StackPanel>
         </StackPanel>
       </ScrollViewer>

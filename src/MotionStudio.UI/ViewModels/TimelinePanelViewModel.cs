@@ -13,7 +13,7 @@ using MotionStudio.UI.Services;
 
 namespace MotionStudio.UI.ViewModels;
 
-public sealed record TimeRulerTick(double TimeSeconds, string Label, double LeftPx);
+public sealed record TimeRulerTick(double TimeSeconds, string Label, double LeftPx, bool IsMajor = true);
 
 public sealed partial class TimelinePanelViewModel : ObservableObject
 {
@@ -63,6 +63,9 @@ public sealed partial class TimelinePanelViewModel : ObservableObject
     private bool _isGraphEditorVisible;
 
     [ObservableProperty]
+    private string _layerSearchQuery = string.Empty;
+
+    [ObservableProperty]
     private TimelineLayerItem? _selectedLayer;
 
     [ObservableProperty]
@@ -75,12 +78,18 @@ public sealed partial class TimelinePanelViewModel : ObservableObject
 
     public ObservableCollection<TimelineLayerItem> Layers { get; } = [];
     public ObservableCollection<TimeRulerTick> RulerTicks { get; } = [];
+    public ObservableCollection<TimeRulerTick> MajorGridTicks { get; } = [];
 
-    public double TimelineWidthPx => DurationSeconds * PixelsPerSecond;
+    public double TimelineWidthPx => Math.Max(480.0, DurationSeconds * PixelsPerSecond + 48.0);
     public double PlayheadLeftPx => CurrentTimeSeconds * PixelsPerSecond;
     public bool HasSelectedLayer => SelectedLayer is not null;
     public bool HasSelectedKeyframe => SelectedKeyframe is not null;
+    public bool HasNoLayers => Layers.Count == 0;
+    public string LayerCountSummary => Layers.Count == 1
+        ? $"1 layer · {DurationSeconds:0.##}s"
+        : $"{Layers.Count} layers · {DurationSeconds:0.##}s";
     public string TimecodeDisplay => _playback.Timecode;
+    public string FrameCounterDisplay => $"{_playback.CurrentFrame:00000}f ({FrameRate:0.##} fps)";
 
     public TimelinePanelViewModel(
         IProjectSessionService session,
@@ -143,6 +152,11 @@ public sealed partial class TimelinePanelViewModel : ObservableObject
         RefreshLayersOnly();
     }
 
+    partial void OnLayerSearchQueryChanged(string value)
+    {
+        RefreshLayersOnly();
+    }
+
     partial void OnSelectedLayerChanged(TimelineLayerItem? value)
     {
         foreach (var layer in Layers)
@@ -171,6 +185,7 @@ public sealed partial class TimelinePanelViewModel : ObservableObject
             CurrentTimeSeconds = _playback.CurrentTimeSeconds;
             OnPropertyChanged(nameof(PlayheadLeftPx));
             OnPropertyChanged(nameof(TimecodeDisplay));
+            OnPropertyChanged(nameof(FrameCounterDisplay));
             _statusService.SetActiveTimecode(_playback.Timecode);
             RefreshPropertyTrackReadouts();
         }
@@ -238,7 +253,7 @@ public sealed partial class TimelinePanelViewModel : ObservableObject
         }
         else
         {
-            CompositionTitle = $"Timeline: {comp.Name}";
+            CompositionTitle = comp.Name;
             FrameRate = comp.FrameRate;
             FrameRateLabel = $"{comp.FrameRate:0.##} fps";
             DurationSeconds = Math.Max(0.1, comp.Duration.TotalSeconds);
@@ -247,6 +262,7 @@ public sealed partial class TimelinePanelViewModel : ObservableObject
 
         RebuildRulerTicks();
         OnPropertyChanged(nameof(TimelineWidthPx));
+        OnPropertyChanged(nameof(FrameCounterDisplay));
         SyncFromPlayback();
         RefreshLayersOnly();
     }
@@ -254,11 +270,50 @@ public sealed partial class TimelinePanelViewModel : ObservableObject
     private void RebuildRulerTicks()
     {
         RulerTicks.Clear();
-        var maxSec = (int)Math.Ceiling(DurationSeconds);
-        for (var sec = 0; sec <= maxSec; sec++)
+        MajorGridTicks.Clear();
+
+        var majorStep = PixelsPerSecond switch
         {
-            RulerTicks.Add(new TimeRulerTick(sec, $"00:{sec:00}f", sec * PixelsPerSecond));
+            >= 160.0 => 0.5,
+            >= 55.0 => 1.0,
+            >= 30.0 => 2.0,
+            _ => 5.0
+        };
+        var subDivisions = majorStep <= 0.5 ? 2 : 4;
+        var minorStep = majorStep / subDivisions;
+
+        var totalSteps = (int)Math.Ceiling(DurationSeconds / minorStep);
+        for (var i = 0; i <= totalSteps; i++)
+        {
+            var sec = Math.Round(i * minorStep, 4);
+            if (sec > DurationSeconds + 0.001)
+            {
+                break;
+            }
+
+            var isMajor = i % subDivisions == 0;
+            var label = isMajor ? FormatRulerLabel(sec) : string.Empty;
+            var tick = new TimeRulerTick(sec, label, sec * PixelsPerSecond, isMajor);
+            RulerTicks.Add(tick);
+            if (isMajor)
+            {
+                MajorGridTicks.Add(tick);
+            }
         }
+    }
+
+    private static string FormatRulerLabel(double seconds)
+    {
+        var whole = (int)Math.Floor(seconds);
+        var frac = seconds - whole;
+        var mins = whole / 60;
+        var remSec = whole % 60;
+        if (mins > 0)
+        {
+            return $"{mins:00}:{remSec:00}s";
+        }
+
+        return frac >= 0.25 ? $"{remSec:00}.{Math.Round(frac * 10):0}s" : $"{remSec:00}s";
     }
 
     private void RefreshLayersOnly()
@@ -274,11 +329,18 @@ public sealed partial class TimelinePanelViewModel : ObservableObject
 
             Layers.Clear();
             var comp = _session.ActiveComposition;
+            var query = LayerSearchQuery.Trim();
             if (comp is not null)
             {
                 for (var i = 0; i < comp.Layers.Count; i++)
                 {
                     var layer = comp.Layers[i];
+                    if (!string.IsNullOrEmpty(query) &&
+                        !layer.Name.Contains(query, StringComparison.OrdinalIgnoreCase) &&
+                        !layer.LayerType.ToString().Contains(query, StringComparison.OrdinalIgnoreCase))
+                    {
+                        continue;
+                    }
                     var asset = layer.MediaAssetId.HasValue
                         ? _session.CurrentProject.FindMediaAsset(layer.MediaAssetId.Value)
                         : null;
@@ -451,6 +513,8 @@ public sealed partial class TimelinePanelViewModel : ObservableObject
             }
 
             SyncSelectionCore();
+            OnPropertyChanged(nameof(HasNoLayers));
+            OnPropertyChanged(nameof(LayerCountSummary));
         }
         finally
         {
@@ -864,6 +928,61 @@ public sealed partial class TimelinePanelViewModel : ObservableObject
     [RelayCommand]
     private void ZoomOutTimeline()
         => PixelsPerSecond = Math.Max(20.0, PixelsPerSecond / 1.25);
+
+    [RelayCommand]
+    private void FitTimelineToView(double availableWidthPx)
+    {
+        var usable = availableWidthPx > 120.0 ? availableWidthPx - 48.0 : 720.0;
+        var targetPps = Math.Clamp(usable / Math.Max(0.5, DurationSeconds), 20.0, 320.0);
+        PixelsPerSecond = Math.Round(targetPps, 1);
+        _statusService.SetStatus("Timeline fitted to composition duration");
+    }
+
+    [RelayCommand]
+    private void ToggleExpandAllLayers()
+    {
+        var anyCollapsed = Layers.Any(l => !l.IsExpanded);
+        foreach (var layer in Layers)
+        {
+            layer.IsExpanded = anyCollapsed;
+            if (anyCollapsed)
+            {
+                _expandedLayerIds.Add(layer.LayerId);
+            }
+            else
+            {
+                _expandedLayerIds.Remove(layer.LayerId);
+            }
+        }
+
+        if (anyCollapsed)
+        {
+            RefreshPropertyTrackReadouts();
+        }
+    }
+
+    public bool ReorderLayerToTarget(Guid draggedLayerId, Guid targetLayerId)
+    {
+        var comp = _session.ActiveComposition;
+        if (comp is null || draggedLayerId == targetLayerId)
+        {
+            return false;
+        }
+
+        var targetIndex = comp.IndexOfLayer(targetLayerId);
+        if (targetIndex < 0)
+        {
+            return false;
+        }
+
+        if (_session.ReorderLayer(draggedLayerId, targetIndex))
+        {
+            _statusService.SetStatus("Reordered timeline layers");
+            return true;
+        }
+
+        return false;
+    }
 
     [RelayCommand]
     private void SelectLayer(TimelineLayerItem? layer)

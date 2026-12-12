@@ -2,44 +2,60 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:Class="MotionStudio.UI.Views.Dialogs.CompositionSettingsDialog"
         Title="Composition Settings"
-        Width="380"
-        Height="320"
+        Width="420"
+        Height="360"
         CanResize="False"
         WindowStartupLocation="CenterOwner"
         Background="{StaticResource StudioBgPanelBrush}">
-  <Grid RowDefinitions="Auto,*,Auto" Margin="16">
-    <TextBlock x:Name="DialogHeading"
-               Text="Composition Settings"
-               FontSize="14"
-               FontWeight="SemiBold"
-               Foreground="{StaticResource StudioTextPrimaryBrush}"
-               Margin="0,0,0,12" />
+  <Grid RowDefinitions="Auto,*,Auto" Margin="18">
+    <StackPanel Spacing="2" Margin="0,0,0,14">
+      <TextBlock x:Name="DialogHeading"
+                 Text="Composition Settings"
+                 FontSize="15"
+                 FontWeight="SemiBold"
+                 Foreground="{StaticResource StudioTextPrimaryBrush}" />
+      <TextBlock Text="Configure resolution, frame rate, and duration."
+                 FontSize="11"
+                 Foreground="{StaticResource StudioTextSecondaryBrush}" />
+    </StackPanel>
 
     <StackPanel Grid.Row="1" Spacing="10">
-      <Grid ColumnDefinitions="110,*">
+      <Grid ColumnDefinitions="116,*">
         <TextBlock Text="Name" Classes="section-label" />
         <TextBox x:Name="NameBox" Grid.Column="1" Classes="studio-input" />
       </Grid>
 
-      <Grid ColumnDefinitions="110,*,8,*">
+      <!-- CapCut-style Quick Aspect Presets -->
+      <Grid ColumnDefinitions="116,*">
+        <TextBlock Text="Quick Preset" Classes="section-label" />
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4">
+          <Button Classes="studio-btn" Padding="7,3" FontSize="10" Content="1080p" Click="OnPreset1080pClick" />
+          <Button Classes="studio-btn" Padding="7,3" FontSize="10" Content="4K" Click="OnPreset4kClick" />
+          <Button Classes="studio-btn" Padding="7,3" FontSize="10" Content="9:16 Reel" Click="OnPresetVerticalClick" />
+          <Button Classes="studio-btn" Padding="7,3" FontSize="10" Content="1:1 Square" Click="OnPresetSquareClick" />
+        </StackPanel>
+      </Grid>
+
+      <Grid ColumnDefinitions="116,*,16,*">
         <TextBlock Text="Resolution" Classes="section-label" />
         <NumericUpDown x:Name="WidthBox" Grid.Column="1" Classes="studio-num" Minimum="1" Maximum="16384" FormatString="0" />
+        <TextBlock Grid.Column="2" Text="×" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{StaticResource StudioTextMutedBrush}" />
         <NumericUpDown x:Name="HeightBox" Grid.Column="3" Classes="studio-num" Minimum="1" Maximum="16384" FormatString="0" />
       </Grid>
 
-      <Grid ColumnDefinitions="110,*">
+      <Grid ColumnDefinitions="116,*">
         <TextBlock Text="Frame Rate (fps)" Classes="section-label" />
         <NumericUpDown x:Name="FrameRateBox" Grid.Column="1" Classes="studio-num" Minimum="1" Maximum="240" Increment="0.01" FormatString="0.##" />
       </Grid>
 
-      <Grid ColumnDefinitions="110,*">
+      <Grid ColumnDefinitions="116,*">
         <TextBlock Text="Duration (sec)" Classes="section-label" />
         <NumericUpDown x:Name="DurationBox" Grid.Column="1" Classes="studio-num" Minimum="0.1" Maximum="86400" Increment="1" FormatString="0.##" />
       </Grid>
 
       <TextBlock x:Name="ErrorText"
                  FontSize="11"
-                 Foreground="{StaticResource StudioPlayheadBrush}"
+                 Foreground="{StaticResource StudioDangerBrush}"
                  IsVisible="False"
                  TextWrapping="Wrap" />
     </StackPanel>
@@ -49,12 +65,10 @@
                 HorizontalAlignment="Right"
                 Spacing="8"
                 Margin="0,14,0,0">
-      <Button Classes="studio-btn" Content="Cancel" Width="80" Click="OnCancelClick" />
-      <Button Classes="studio-btn"
-              Content="OK"
-              Width="80"
-              Background="{StaticResource StudioAccentBrush}"
-              BorderBrush="{StaticResource StudioAccentBrush}"
+      <Button Classes="studio-btn" Content="Cancel" Width="84" Click="OnCancelClick" />
+      <Button Classes="studio-btn-accent"
+              Content="Apply"
+              Width="84"
               Click="OnConfirmClick" />
     </StackPanel>
   </Grid>

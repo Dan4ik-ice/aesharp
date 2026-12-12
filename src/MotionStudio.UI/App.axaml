@@ -12,7 +12,38 @@
   </Application.Resources>
 
   <Application.Styles>
-    <FluentTheme />
+    <FluentTheme>
+      <FluentTheme.Palettes>
+        <ColorPaletteResources x:Key="Dark"
+                               Accent="#4389D8"
+                               AltHigh="#15171A"
+                               AltLow="#202328"
+                               AltMedium="#1B1E22"
+                               AltMediumHigh="#202328"
+                               AltMediumLow="#181B1F"
+                               BaseHigh="#D8DCE2"
+                               BaseLow="#343940"
+                               BaseMedium="#9299A4"
+                               BaseMediumHigh="#B8BFC9"
+                               BaseMediumLow="#69717D"
+                               ChromeAltLow="#B8BFC9"
+                               ChromeBlackHigh="#101215"
+                               ChromeBlackLow="#262A30"
+                               ChromeBlackMedium="#181B1F"
+                               ChromeBlackMediumLow="#202328"
+                               ChromeDisabledHigh="#343940"
+                               ChromeDisabledLow="#69717D"
+                               ChromeGray="#69717D"
+                               ChromeHigh="#343940"
+                               ChromeLow="#202328"
+                               ChromeMedium="#262A30"
+                               ChromeMediumLow="#2B2F35"
+                               ChromeWhite="#D8DCE2"
+                               ListLow="#262A30"
+                               ListMedium="#31363E"
+                               RegionColor="#15171A" />
+      </FluentTheme.Palettes>
+    </FluentTheme>
     <StyleInclude Source="avares://MotionStudio.UI/Themes/StudioStyles.axaml" />
   </Application.Styles>
 </Application>

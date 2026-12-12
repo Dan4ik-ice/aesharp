@@ -20,8 +20,38 @@ public sealed partial class ProjectItemNode : ObservableObject
     public bool HasThumbnail => ThumbnailBitmap is not null;
     public bool IsMissing { get; init; }
     public bool IsFolder => Kind == ProjectItemKind.Folder;
+    public bool IsComposition => Kind == ProjectItemKind.Composition;
+    public bool IsVideo => Kind == ProjectItemKind.Footage;
+    public bool IsImage => Kind == ProjectItemKind.Image;
+    public bool IsAudio => Kind == ProjectItemKind.Audio;
+    public bool IsImportedMedia => Kind is ProjectItemKind.Footage or ProjectItemKind.Image or ProjectItemKind.Audio;
+    public bool IsGeneratedAsset => Kind is ProjectItemKind.Solid or ProjectItemKind.Text or ProjectItemKind.Shape;
     public bool CanRenameOrRemove => !IsFolder;
     public bool CanRevealInExplorer => !string.IsNullOrWhiteSpace(SourcePath);
+
+    public string ShortTypeBadge => Kind switch
+    {
+        ProjectItemKind.Footage => "VIDEO",
+        ProjectItemKind.Image => "IMAGE",
+        ProjectItemKind.Audio => "AUDIO",
+        ProjectItemKind.Composition => "COMP",
+        ProjectItemKind.Solid => "SOLID",
+        ProjectItemKind.Text => "TEXT",
+        ProjectItemKind.Shape => "SHAPE",
+        _ => ItemType.ToUpperInvariant()
+    };
+
+    public string FriendlyTypeLabel => Kind switch
+    {
+        ProjectItemKind.Footage => "Video",
+        ProjectItemKind.Image => "Image",
+        ProjectItemKind.Audio => "Audio",
+        ProjectItemKind.Composition => "Composition",
+        ProjectItemKind.Solid => "Solid",
+        ProjectItemKind.Text => "Text",
+        ProjectItemKind.Shape => "Shape",
+        _ => ItemType
+    };
 
     public bool CanDrag => !IsMissing && Kind is
         ProjectItemKind.Solid or ProjectItemKind.Text or ProjectItemKind.Shape or
@@ -42,6 +72,9 @@ public sealed partial class ProjectItemNode : ObservableObject
 
     [ObservableProperty]
     private bool _isRenaming;
+
+    [ObservableProperty]
+    private bool _isActiveComposition;
 
     [ObservableProperty]
     private string _editableName = string.Empty;

@@ -722,6 +722,30 @@ public sealed class ProjectSessionService : IProjectSessionService
         _undoRedo.Execute(new SetLayerTextCommand(layer, normalized, OnLayerContentMutationApplied));
     }
 
+    public void UpdateLayerCrop(Guid layerId, CropRect newCrop, CropAspectPreset? aspectPreset = null)
+    {
+        ArgumentNullException.ThrowIfNull(newCrop);
+        var layer = RequireLayer(layerId);
+        if (layer.IsLocked || layer.LayerType is not (LayerType.Image or LayerType.Video))
+        {
+            return;
+        }
+
+        var validated = newCrop.Validate();
+        var targetPreset = aspectPreset ?? layer.CropAspectPreset;
+        if (Equals(layer.Crop, validated) && layer.CropAspectPreset == targetPreset)
+        {
+            return;
+        }
+
+        _undoRedo.Execute(new UpdateLayerCropCommand(layer, validated, targetPreset, OnVisualLayerMutationApplied));
+    }
+
+    public void ResetLayerCrop(Guid layerId)
+    {
+        UpdateLayerCrop(layerId, CropRect.Full, CropAspectPreset.Original);
+    }
+
     private void OnLayerContentMutationApplied(Guid? preferredSelectedLayerId)
     {
         _currentProject.TouchModified();

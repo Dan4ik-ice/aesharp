@@ -12,11 +12,34 @@ public partial class CompositionViewerView : UserControl
         ViewportHost.CanAcceptProjectItemId = itemId =>
             DataContext is CompositionViewerViewModel vm && vm.CanDropProjectItemById(itemId);
 
+        ViewportHost.ContainerSizeChanged += (_, size) =>
+        {
+            if (DataContext is CompositionViewerViewModel vm)
+            {
+                vm.OnContainerSizeChanged(size);
+            }
+        };
+
         ViewportHost.ViewportSizeChanged += (_, size) =>
         {
             if (DataContext is CompositionViewerViewModel vm)
             {
                 vm.OnViewportSizeChanged(size);
+            }
+        };
+
+        ViewportHost.ZoomStepRequested += (_, delta) =>
+        {
+            if (DataContext is CompositionViewerViewModel vm)
+            {
+                if (delta > 0)
+                {
+                    vm.ZoomInCommand.Execute(null);
+                }
+                else
+                {
+                    vm.ZoomOutCommand.Execute(null);
+                }
             }
         };
 
@@ -97,6 +120,63 @@ public partial class CompositionViewerView : UserControl
             else
             {
                 vm.EndLayerDrag();
+            }
+        };
+
+        ViewportHost.ViewportLayerScaleStarted += (_, args) =>
+        {
+            if (DataContext is CompositionViewerViewModel vm)
+            {
+                vm.BeginLayerScale(args.LayerId, args.SurfacePoint, args.SurfaceSize);
+            }
+        };
+
+        ViewportHost.ViewportLayerScaleUpdated += (_, args) =>
+        {
+            if (DataContext is CompositionViewerViewModel vm)
+            {
+                vm.UpdateLayerScale(args.SurfacePoint, args.SurfaceSize);
+            }
+        };
+
+        ViewportHost.ViewportLayerScaleCompleted += (_, args) =>
+        {
+            if (DataContext is not CompositionViewerViewModel vm)
+            {
+                return;
+            }
+
+            if (args.Cancelled)
+            {
+                vm.CancelLayerScale();
+            }
+            else
+            {
+                vm.EndLayerScale();
+            }
+        };
+
+        ViewportHost.ViewportCropDragStarted += (_, args) =>
+        {
+            if (DataContext is CompositionViewerViewModel vm)
+            {
+                vm.BeginCropHandleDrag(args.LayerId, args.Handle, args.SurfacePoint);
+            }
+        };
+
+        ViewportHost.ViewportCropDragUpdated += (_, surfacePoint) =>
+        {
+            if (DataContext is CompositionViewerViewModel vm)
+            {
+                vm.UpdateCropHandleDrag(surfacePoint);
+            }
+        };
+
+        ViewportHost.ViewportCropDragCompleted += (_, _) =>
+        {
+            if (DataContext is CompositionViewerViewModel vm)
+            {
+                vm.EndCropHandleDrag();
             }
         };
     }

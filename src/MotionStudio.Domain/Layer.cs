@@ -34,6 +34,8 @@ public sealed class Layer
 
     public string LabelColorHex { get; set; }
     public string? TextContent { get; private set; }
+    public CropRect Crop { get; private set; }
+    public CropAspectPreset CropAspectPreset { get; private set; }
     public IReadOnlyDictionary<AnimatedPropertyType, AnimatedProperty> AnimatedProperties => _animatedProperties;
     public IReadOnlyList<EffectInstance> Effects => _effects;
 
@@ -53,7 +55,9 @@ public sealed class Layer
         IEnumerable<AnimatedProperty>? animatedProperties = null,
         string? textContent = null,
         Guid? mediaAssetId = null,
-        IEnumerable<EffectInstance>? effects = null)
+        IEnumerable<EffectInstance>? effects = null,
+        CropRect? crop = null,
+        CropAspectPreset cropAspectPreset = CropAspectPreset.Original)
     {
         if (layerId == Guid.Empty)
         {
@@ -78,6 +82,8 @@ public sealed class Layer
         TextContent = layerType == LayerType.Text
             ? textContent ?? Name
             : textContent;
+        Crop = (crop ?? CropRect.Full).Validate();
+        CropAspectPreset = cropAspectPreset;
 
         if (animatedProperties is not null)
         {
@@ -194,6 +200,16 @@ public sealed class Layer
         Transform = transform.Validate();
     }
 
+    public void SetCrop(CropRect crop, CropAspectPreset? aspectPreset = null)
+    {
+        ArgumentNullException.ThrowIfNull(crop);
+        Crop = crop.Validate();
+        if (aspectPreset.HasValue)
+        {
+            CropAspectPreset = aspectPreset.Value;
+        }
+    }
+
     public void SetTiming(TimeSpan startTime, TimeSpan duration)
     {
         StartTime = DomainValidation.ValidateNonNegativeTime(startTime, nameof(startTime));
@@ -217,7 +233,9 @@ public sealed class Layer
             _animatedProperties.Values.Select(p => p.Clone()),
             TextContent,
             MediaAssetId,
-            _effects.Select(e => e.Clone(newId: true)));
+            _effects.Select(e => e.Clone(newId: true)),
+            Crop with { },
+            CropAspectPreset);
 
     public static string GetDefaultLabelColor(LayerType layerType) => layerType switch
     {

@@ -38,6 +38,7 @@ public partial class App : Avalonia.Application
         services.AddSingleton<TimelinePanelViewModel>();
         services.AddSingleton<PropertiesPanelViewModel>();
         services.AddSingleton<EffectsPanelViewModel>();
+        services.AddSingleton<CropToolViewModel>();
         services.AddSingleton<MainWindowViewModel>();
 
         Services = services.BuildServiceProvider();

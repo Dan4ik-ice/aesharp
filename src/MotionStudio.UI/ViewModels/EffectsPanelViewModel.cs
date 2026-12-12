@@ -18,15 +18,21 @@ public sealed partial class EffectsPanelViewModel : ObservableObject
     private string _searchQuery = string.Empty;
 
     [ObservableProperty]
+    private string _selectedCategoryFilter = "All";
+
+    [ObservableProperty]
     private EffectCatalogItem? _selectedEffect;
 
     [ObservableProperty]
-    private string _feedbackMessage = "Select an effect and click Apply";
+    private string _feedbackMessage = "Click + or double-click an effect to apply";
 
     [ObservableProperty]
     private bool _hasAppliedFeedback;
 
     public ObservableCollection<EffectCategoryGroup> Categories { get; } = [];
+    public ObservableCollection<string> CategoryFilterChips { get; } = ["All"];
+    public bool HasNoMatchingEffects => Categories.Count == 0;
+    public bool HasSearchOrFilter => !string.IsNullOrWhiteSpace(SearchQuery) || SelectedCategoryFilter != "All";
 
     public EffectsPanelViewModel(IStudioStatusService statusService, IProjectSessionService session)
     {
@@ -46,6 +52,8 @@ public sealed partial class EffectsPanelViewModel : ObservableObject
     private void LoadFromRegistry()
     {
         _allCategories.Clear();
+        CategoryFilterChips.Clear();
+        CategoryFilterChips.Add("All");
         var registry = _session.EffectRegistry;
 
         foreach (var categoryName in registry.GetCategories())
@@ -71,11 +79,35 @@ public sealed partial class EffectsPanelViewModel : ObservableObject
             if (group.Effects.Count > 0)
             {
                 _allCategories.Add(group);
+                CategoryFilterChips.Add(categoryName);
             }
         }
     }
 
-    partial void OnSearchQueryChanged(string value) => RebuildCategories();
+    partial void OnSearchQueryChanged(string value)
+    {
+        OnPropertyChanged(nameof(HasSearchOrFilter));
+        RebuildCategories();
+    }
+
+    partial void OnSelectedCategoryFilterChanged(string value)
+    {
+        OnPropertyChanged(nameof(HasSearchOrFilter));
+        RebuildCategories();
+    }
+
+    [RelayCommand]
+    private void SelectCategoryFilter(string? category)
+    {
+        SelectedCategoryFilter = string.IsNullOrWhiteSpace(category) ? "All" : category;
+    }
+
+    [RelayCommand]
+    private void ClearFilters()
+    {
+        SearchQuery = string.Empty;
+        SelectedCategoryFilter = "All";
+    }
 
     [RelayCommand]
     private void SelectEffect(EffectCatalogItem? effect)
@@ -160,9 +192,15 @@ public sealed partial class EffectsPanelViewModel : ObservableObject
     {
         Categories.Clear();
         var query = SearchQuery.Trim();
+        var catFilter = SelectedCategoryFilter;
 
         foreach (var category in _allCategories)
         {
+            if (catFilter != "All" && !string.Equals(category.Name, catFilter, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
             if (string.IsNullOrEmpty(query))
             {
                 Categories.Add(category);
@@ -189,5 +227,7 @@ public sealed partial class EffectsPanelViewModel : ObservableObject
                 Categories.Add(group);
             }
         }
+
+        OnPropertyChanged(nameof(HasNoMatchingEffects));
     }
 }

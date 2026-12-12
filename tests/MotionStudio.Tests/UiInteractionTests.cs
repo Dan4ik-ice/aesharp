@@ -82,6 +82,8 @@ public sealed class UiInteractionTests
     public void Timeline_LayerSelectionAndEdits_SyncWithPropertiesAndSession()
     {
         var (session, _, _, _, _, _, timeline, properties, _, _) = CreateWorkspace();
+        session.AddLayer(LayerType.Solid, "Base Layer");
+        session.AddLayer(LayerType.Text, "Top Layer");
 
         var secondLayerItem = timeline.Layers[1];
         timeline.SelectLayerCommand.Execute(secondLayerItem);
@@ -156,6 +158,7 @@ public sealed class UiInteractionTests
     public void EffectsPanel_SearchSelectAndApply_ProvideFeedback()
     {
         var (session, _, _, _, _, _, _, _, effects, _) = CreateWorkspace();
+        session.AddLayer(LayerType.Solid, "Effect Target");
 
         effects.SearchQuery = "Blur";
         Assert.Single(effects.Categories);
@@ -180,6 +183,7 @@ public sealed class UiInteractionTests
     public async Task EndToEnd_KeyframeCreationEvaluationGraphAndPersistence_WorkThroughUiViewModels()
     {
         var (session, _, playback, _, _, _, timeline, properties, _, graphEditor) = CreateWorkspace();
+        session.AddLayer(LayerType.Shape, "Animated Card");
 
         // 1. Select a layer
         var layerItem = timeline.Layers[0];
@@ -396,8 +400,8 @@ public sealed class UiInteractionTests
     {
         var (session, undoRedo, playback, _, _, viewer, timeline, properties, _, _) = CreateWorkspace();
 
-        // Select default Text layer ("Hero Title Text") and add a keyframe to ensure settings/keyframes are preserved
-        var textLayer = session.ActiveComposition!.Layers.First(l => l.LayerType == LayerType.Text);
+        // Create a Text layer ("Hero Title Text") and add a keyframe to ensure settings/keyframes are preserved
+        var textLayer = session.AddLayer(LayerType.Text, "Hero Title Text");
         session.SelectLayer(textLayer.LayerId);
         playback.SeekToFrame(10);
         session.AddOrUpdateKeyframe(textLayer.LayerId, AnimatedPropertyType.Opacity, 10, 85.0);
@@ -484,6 +488,8 @@ public sealed class UiInteractionTests
 
         // 2. Delete -> deletes ONLY the currently selected layer, never double-deletes, preserves Undo/Redo
         var comp = session.ActiveComposition!;
+        session.AddLayer(LayerType.Solid, "Layer B");
+        session.AddLayer(LayerType.Text, "Layer A");
         var initialCount = comp.Layers.Count;
         Assert.True(initialCount >= 2);
 
@@ -526,5 +532,146 @@ public sealed class UiInteractionTests
         Assert.False(MainWindow.IsTextEditingElement(new ListBox()));
         Assert.False(MainWindow.IsTextEditingElement(new Border()));
         Assert.False(MainWindow.IsTextEditingElement(null));
+    }
+
+    [Fact]
+    public void RedesignedWorkspace_ToolRailCropOverlayEmptyStartupAndFilters_WorkCorrectly()
+    {
+        var (session, undoRedo, _, status, projectPanel, viewer, timeline, properties, effects, _) = CreateWorkspace();
+
+        // 0. New project starts empty with solid dark background (Transparency Grid off by default)
+        Assert.Empty(session.ActiveComposition!.Layers);
+        Assert.Empty(timeline.Layers);
+        Assert.False(viewer.ShowCheckerboard);
+
+        var cropTool = new CropToolViewModel(session, status);
+        var mainVm = new MainWindowViewModel(
+            session,
+            undoRedo,
+            status,
+            new StubFileDialogService(),
+            new StubCompositionDialogService(),
+            projectPanel,
+            viewer,
+            timeline,
+            properties,
+            effects,
+            cropTool);
+
+        // 1. Left Tool Rail switching & click-active-to-collapse behavior
+        Assert.True(mainVm.IsLeftDrawerOpen);
+        Assert.True(mainVm.IsMediaTabActive);
+        Assert.False(mainVm.IsEffectsTabActive);
+        Assert.False(mainVm.IsToolsTabActive);
+
+        // Click active Media tab -> collapses left panel
+        mainVm.ToggleLeftTabCommand.Execute(MainWindowViewModel.LeftTabMedia);
+        Assert.False(mainVm.IsLeftDrawerOpen);
+        Assert.False(mainVm.IsMediaTabActive);
+
+        // Click Effects tab -> opens Effects in left panel
+        mainVm.ToggleLeftTabCommand.Execute(MainWindowViewModel.LeftTabEffects);
+        Assert.True(mainVm.IsLeftDrawerOpen);
+        Assert.True(mainVm.IsEffectsTabActive);
+
+        // Click Tools tab -> opens Crop & Aspect Ratio tool
+        mainVm.ToggleLeftTabCommand.Execute(MainWindowViewModel.LeftTabTools);
+        Assert.True(mainVm.IsLeftDrawerOpen);
+        Assert.True(mainVm.IsToolsTabActive);
+
+        // Workspace presets & Full-Screen Preview toggle restore prior panel state
+        mainVm.SelectWorkspacePresetCommand.Execute("Animation");
+        Assert.False(mainVm.IsLeftDrawerOpen);
+        Assert.True(mainVm.IsPropertiesPanelVisible);
+        Assert.True(mainVm.IsTimelinePanelVisible);
+
+        mainVm.ToggleFullScreenPreviewCommand.Execute(null);
+        Assert.True(mainVm.IsFullScreenPreview);
+        Assert.True(viewer.IsFullScreenPreview);
+        Assert.False(mainVm.IsTimelinePanelVisible);
+
+        mainVm.ExitFullScreenPreview();
+        Assert.False(mainVm.IsFullScreenPreview);
+        Assert.True(mainVm.IsTimelinePanelVisible);
+        Assert.True(mainVm.IsPropertiesPanelVisible);
+
+        mainVm.ResetWorkspaceLayoutCommand.Execute(null);
+        Assert.True(mainVm.IsMediaTabActive);
+        Assert.True(mainVm.IsPropertiesPanelVisible);
+        Assert.True(mainVm.IsTimelinePanelVisible);
+
+        // 2. Single-key tool shortcut selection
+        Assert.True(mainVm.SelectToolByShortcut("T"));
+        Assert.Equal("type", mainVm.ActiveTool.Id);
+        Assert.True(mainVm.SelectToolByShortcut("V"));
+        Assert.Equal("select", mainVm.ActiveTool.Id);
+
+        // 3. Viewer container-aware Fit scaling & Grid/Guides
+        viewer.OnContainerSizeChanged(new Size(960, 560));
+        Assert.Equal("Fit", viewer.SelectedZoom);
+        Assert.True(viewer.CanvasDisplayWidth > 700.0);
+        Assert.True(viewer.CanvasDisplayHeight > 400.0);
+        viewer.ShowGridGuides = true;
+        Assert.True(viewer.ShowGridGuides);
+
+        // 4. Add Image & Text layers and verify Crop & Aspect Ratio Tool + Interactive Overlay + Undo/Redo
+        var textLayer = session.AddLayer(LayerType.Text, "Hero Title");
+        Assert.False(cropTool.IsCropSupportedLayer);
+
+        var imgLayer = session.AddLayer(LayerType.Image, "Photo Layer");
+        Assert.True(cropTool.IsCropSupportedLayer);
+        Assert.True(cropTool.CanEditCrop);
+
+        cropTool.SelectPresetCommand.Execute(CropAspectPreset.Square1x1);
+        Assert.True(cropTool.IsCropModeActive);
+        Assert.True(viewer.IsCropOverlayActive);
+        Assert.True(cropTool.DraftCrop.IsCropped);
+
+        // Interactive move inside crop region keeps width/height intact
+        var beforeMove = cropTool.DraftCrop;
+        cropTool.UpdateDraftFromInteractiveDrag(CropHandleKind.Move, beforeMove, 0.05, 0.0);
+        Assert.Equal(beforeMove.Width, cropTool.DraftCrop.Width, 3);
+        Assert.True(cropTool.DraftCrop.Left > beforeMove.Left);
+
+        cropTool.ApplyCropCommand.Execute(null);
+        Assert.False(cropTool.IsCropModeActive);
+        Assert.True(imgLayer.Crop.IsCropped);
+        Assert.Equal(CropAspectPreset.Square1x1, imgLayer.CropAspectPreset);
+
+        cropTool.ResetCropCommand.Execute(null);
+        Assert.False(imgLayer.Crop.IsCropped);
+        Assert.Equal(CropAspectPreset.Original, imgLayer.CropAspectPreset);
+
+        // 5. Interactive corner scale handle with Undo/Redo
+        var initialScaleX = imgLayer.Transform.ScaleX;
+        var surfaceSize = new Size(viewer.CanvasDisplayWidth, viewer.CanvasDisplayHeight);
+        var centerPx = new Point(surfaceSize.Width / 2.0, surfaceSize.Height / 2.0);
+        Assert.True(viewer.BeginLayerScale(imgLayer.LayerId, new Point(centerPx.X + 50, centerPx.Y + 50), surfaceSize));
+        viewer.UpdateLayerScale(new Point(centerPx.X + 100, centerPx.Y + 100), surfaceSize);
+        viewer.EndLayerScale();
+        Assert.True(imgLayer.Transform.ScaleX > initialScaleX * 1.5);
+        Assert.True(undoRedo.Undo());
+        Assert.Equal(initialScaleX, imgLayer.Transform.ScaleX, 1);
+
+        // 6. Timeline search filter, fit, and drag-to-reorder
+        var firstId = session.ActiveComposition.Layers[0].LayerId;
+        var secondId = session.ActiveComposition.Layers[1].LayerId;
+        Assert.True(timeline.ReorderLayerToTarget(firstId, secondId));
+        Assert.Equal(firstId, session.ActiveComposition.Layers[1].LayerId);
+
+        timeline.LayerSearchQuery = "Hero";
+        Assert.Single(timeline.Layers);
+        timeline.LayerSearchQuery = string.Empty;
+        Assert.Equal(session.ActiveComposition.Layers.Count, timeline.Layers.Count);
+
+        timeline.FitTimelineToViewCommand.Execute(900.0);
+        Assert.InRange(timeline.PixelsPerSecond, 20.0, 320.0);
+
+        // 7. Effects category filter chips
+        effects.SelectCategoryFilterCommand.Execute("Blur & Sharpen");
+        Assert.Single(effects.Categories);
+        Assert.Equal("Blur & Sharpen", effects.Categories[0].Name);
+        effects.ClearFiltersCommand.Execute(null);
+        Assert.True(effects.Categories.Count > 1);
     }
 }

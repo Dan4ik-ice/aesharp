@@ -392,13 +392,13 @@ public sealed class D3D11RenderEngine : IRenderEngine
             TargetHeight = targetH,
             ShowCheckerboard = scene.ShowCheckerboard ? 1.0f : 0.0f,
             CheckerSizePx = 10.0f,
-            ColorA_R = 0.165f,
-            ColorA_G = 0.176f,
-            ColorA_B = 0.204f,
+            ColorA_R = 0.145f,
+            ColorA_G = 0.161f,
+            ColorA_B = 0.184f,
             ColorA_A = 1.0f,
-            ColorB_R = 0.118f,
-            ColorB_G = 0.125f,
-            ColorB_B = 0.149f,
+            ColorB_R = 0.094f,
+            ColorB_G = 0.106f,
+            ColorB_B = 0.122f,
             ColorB_A = 1.0f
         };
         WriteConstantBuffer(ctx, gpu.BackgroundConstantBuffer, bgConstants);
@@ -496,7 +496,11 @@ public sealed class D3D11RenderEngine : IRenderEngine
                 LayerMode = layerMode,
                 CornerRadiusPx = (float)Math.Max(0.0, layer.CornerRadiusPx),
                 ChannelMode = hasEffects ? 0.0f : (float)(int)scene.Channel,
-                Reserved = 0.0f
+                Reserved = 0.0f,
+                CropLeft = (float)Math.Clamp(layer.CropLeft, 0.0, 0.99),
+                CropTop = (float)Math.Clamp(layer.CropTop, 0.0, 0.99),
+                CropRight = (float)Math.Clamp(layer.CropRight, 0.01, 1.0),
+                CropBottom = (float)Math.Clamp(layer.CropBottom, 0.01, 1.0)
             };
 
             if (!hasEffects)

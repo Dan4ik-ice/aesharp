@@ -244,3 +244,30 @@ internal sealed class SetLayerTextCommand(
         return true;
     }
 }
+
+internal sealed class UpdateLayerCropCommand(
+    Layer layer,
+    CropRect newCrop,
+    CropAspectPreset newAspectPreset,
+    Action<Guid?> onApplied) : IUndoableCommand
+{
+    private readonly CropRect _oldCrop = layer.Crop with { };
+    private readonly CropAspectPreset _oldPreset = layer.CropAspectPreset;
+    private readonly CropRect _targetCrop = newCrop.Validate();
+
+    public string Description => _targetCrop.IsCropped
+        ? $"Crop {layer.Name}"
+        : $"Reset Crop ({layer.Name})";
+
+    public void Execute()
+    {
+        layer.SetCrop(_targetCrop, newAspectPreset);
+        onApplied(layer.LayerId);
+    }
+
+    public void Undo()
+    {
+        layer.SetCrop(_oldCrop, _oldPreset);
+        onApplied(layer.LayerId);
+    }
+}

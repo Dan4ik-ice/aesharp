@@ -24,6 +24,30 @@ public partial class CompositionSettingsDialog : Window
         DurationBox.Value = (decimal)initialValues.DurationSeconds;
     }
 
+    private void OnPreset1080pClick(object? sender, RoutedEventArgs e)
+    {
+        WidthBox.Value = 1920;
+        HeightBox.Value = 1080;
+    }
+
+    private void OnPreset4kClick(object? sender, RoutedEventArgs e)
+    {
+        WidthBox.Value = 3840;
+        HeightBox.Value = 2160;
+    }
+
+    private void OnPresetVerticalClick(object? sender, RoutedEventArgs e)
+    {
+        WidthBox.Value = 1080;
+        HeightBox.Value = 1920;
+    }
+
+    private void OnPresetSquareClick(object? sender, RoutedEventArgs e)
+    {
+        WidthBox.Value = 1080;
+        HeightBox.Value = 1080;
+    }
+
     private void OnCancelClick(object? sender, RoutedEventArgs e)
         => Close(null);
 

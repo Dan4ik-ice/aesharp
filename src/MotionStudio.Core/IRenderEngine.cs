@@ -92,7 +92,11 @@ public sealed record RenderLayerCommand(
     Guid? TextureKeyId = null,
     bool IsMissingMedia = false,
     double CornerRadiusPx = 0.0,
-    IReadOnlyList<RenderEffectCommand>? Effects = null);
+    IReadOnlyList<RenderEffectCommand>? Effects = null,
+    double CropLeft = 0.0,
+    double CropTop = 0.0,
+    double CropRight = 1.0,
+    double CropBottom = 1.0);
 
 /// <summary>
 /// Complete immutable snapshot of a composition frame submitted to the GPU renderer.

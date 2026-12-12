@@ -99,7 +99,8 @@ public sealed class AnimationEngineTests
     public void UndoRedo_SupportsAllAnimationOperations()
     {
         var session = CreateSession(out var undoRedo, out _);
-        var layer = session.SelectedLayer!;
+        var layer = session.AddLayer(LayerType.Shape, "Animated Shape");
+        undoRedo.Clear();
 
         var kf = session.AddOrUpdateKeyframe(layer.LayerId, AnimatedPropertyType.Rotation, 0, 0);
         Assert.Single(layer.GetAnimatedProperty(AnimatedPropertyType.Rotation)!.Keyframes);
@@ -141,7 +142,7 @@ public sealed class AnimationEngineTests
     public async Task Serialization_PreservesKeyframesInterpolationAndBezierHandles()
     {
         var session = CreateSession(out _, out _);
-        var layer = session.SelectedLayer!;
+        var layer = session.AddLayer(LayerType.Shape, "Animated Shape");
 
         var k1 = session.AddOrUpdateKeyframe(layer.LayerId, AnimatedPropertyType.ScaleX, 0, 100, KeyframeInterpolation.Bezier);
         session.UpdateKeyframeInterpolation(

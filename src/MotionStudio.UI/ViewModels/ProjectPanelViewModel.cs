@@ -1,6 +1,5 @@
 using System.Collections.ObjectModel;
 using System.Diagnostics;
-using Avalonia;
 using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -14,6 +13,12 @@ namespace MotionStudio.UI.ViewModels;
 
 public sealed partial class ProjectPanelViewModel : ObservableObject
 {
+    public const string CategoryAllMedia = "All Media";
+    public const string CategoryVideos = "Videos";
+    public const string CategoryImages = "Images";
+    public const string CategoryAudio = "Audio";
+    public const string CategoryCompositions = "Comps";
+
     private readonly IProjectSessionService _session;
     private readonly IStudioStatusService _statusService;
     private readonly ICompositionDialogService _compositionDialog;
@@ -35,6 +40,18 @@ public sealed partial class ProjectPanelViewModel : ObservableObject
     private int _totalItemCount;
 
     [ObservableProperty]
+    private int _totalImportedMediaCount;
+
+    [ObservableProperty]
+    private int _selectedMediaCount;
+
+    [ObservableProperty]
+    private string _selectedCategory = CategoryAllMedia;
+
+    [ObservableProperty]
+    private bool _isGridView = true;
+
+    [ObservableProperty]
     private bool _isImporting;
 
     [ObservableProperty]
@@ -43,7 +60,91 @@ public sealed partial class ProjectPanelViewModel : ObservableObject
     [ObservableProperty]
     private string _importStatusText = string.Empty;
 
+    /// <summary>
+    /// Internal hierarchical project tree preserved for project structure, serialization, and compatibility.
+    /// </summary>
     public ObservableCollection<ProjectItemNode> Items { get; } = [];
+
+    /// <summary>
+    /// Flat CapCut-inspired media collection filtered by SelectedCategory (All Media / Videos / Images / Audio) and SearchQuery.
+    /// </summary>
+    public ObservableCollection<ProjectItemNode> MediaItems { get; } = [];
+
+    /// <summary>
+    /// Selected media items for multi-select deletion and batch actions.
+    /// </summary>
+    public ObservableCollection<ProjectItemNode> SelectedMediaItems { get; } = [];
+
+    /// <summary>
+    /// Flat list of project compositions accessible in the dedicated Comps section.
+    /// </summary>
+    public ObservableCollection<ProjectItemNode> CompositionItems { get; } = [];
+
+    /// <summary>
+    /// Flat list of generated studio assets (Solids, Text presets, Shapes) kept cleanly accessible under Comps.
+    /// </summary>
+    public ObservableCollection<ProjectItemNode> GeneratedAssetItems { get; } = [];
+
+    public bool IsListView => !IsGridView;
+    public bool IsAllMediaSelected => SelectedCategory == CategoryAllMedia;
+    public bool IsVideosSelected => SelectedCategory == CategoryVideos;
+    public bool IsImagesSelected => SelectedCategory == CategoryImages;
+    public bool IsAudioSelected => SelectedCategory == CategoryAudio;
+    public bool IsCompsSelected => SelectedCategory == CategoryCompositions;
+    public bool IsMediaCategorySelected => !IsCompsSelected;
+
+    public bool HasAnyImportedMedia => TotalImportedMediaCount > 0;
+    public bool HasVisibleMedia => MediaItems.Count > 0;
+    public bool ShowEmptyMediaState => IsMediaCategorySelected && MediaItems.Count == 0;
+    public bool ShowMediaGrid => IsMediaCategorySelected && MediaItems.Count > 0 && IsGridView;
+    public bool ShowMediaList => IsMediaCategorySelected && MediaItems.Count > 0 && !IsGridView;
+    public bool ShowCompactImportControls => IsCompsSelected || HasAnyImportedMedia || !string.IsNullOrWhiteSpace(SearchQuery);
+    public bool HasSearchQuery => !string.IsNullOrWhiteSpace(SearchQuery);
+    public bool HasSelection => SelectedMediaCount > 0 || (SelectedItem is { CanRenameOrRemove: true });
+
+    public string HeaderCountLabel
+    {
+        get
+        {
+            var count = IsCompsSelected ? CompositionItems.Count : MediaItems.Count;
+            return count == 1 ? "1 item" : $"{count} items";
+        }
+    }
+
+    public string SelectionSummaryLabel => SelectedMediaCount > 1
+        ? $"{SelectedMediaCount} selected"
+        : (SelectedMediaCount == 1 ? "1 selected" : (IsCompsSelected ? $"{CompositionItems.Count} comp(s)" : $"{TotalImportedMediaCount} media"));
+
+    public string EmptyStateHeading
+    {
+        get
+        {
+            if (HasSearchQuery)
+            {
+                return "No Matching Media";
+            }
+
+            return SelectedCategory switch
+            {
+                CategoryVideos => "No Videos Yet",
+                CategoryImages => "No Images Yet",
+                CategoryAudio => "No Audio Yet",
+                _ => "Add Media"
+            };
+        }
+    }
+
+    public string EmptyStateInstruction => HasSearchQuery
+        ? $"No files match \"{SearchQuery.Trim()}\""
+        : "Drag and drop your media files here";
+
+    public string EmptyStateFormats => SelectedCategory switch
+    {
+        CategoryVideos => "MP4, MOV, MKV, AVI, WebM",
+        CategoryImages => "PNG, JPG, WebP, BMP, TIFF",
+        CategoryAudio => "WAV, MP3, FLAC, AAC, OGG",
+        _ => "Images, Videos and Audio"
+    };
 
     public ProjectPanelViewModel(
         IProjectSessionService session,
@@ -58,16 +159,47 @@ public sealed partial class ProjectPanelViewModel : ObservableObject
         _fileDialog = fileDialog;
         _logger = logger;
 
+        SelectedMediaItems.CollectionChanged += (_, _) =>
+        {
+            SelectedMediaCount = SelectedMediaItems.Count;
+            OnPropertyChanged(nameof(HasSelection));
+            OnPropertyChanged(nameof(SelectionSummaryLabel));
+        };
+
         _session.ProjectStateChanged += (_, _) => UiThread.Run(RefreshFromSession);
-        _session.ActiveCompositionChanged += (_, _) => UiThread.Run(SyncActiveCompositionSummary);
+        _session.ActiveCompositionChanged += (_, _) => UiThread.Run(() =>
+        {
+            SyncActiveCompositionSummary();
+            SyncActiveCompositionMarkers();
+        });
 
         RefreshFromSession();
     }
 
-    partial void OnSearchQueryChanged(string value) => RebuildVisibleItems();
+    partial void OnSearchQueryChanged(string value)
+    {
+        RebuildVisibleItems();
+        NotifyLibraryStateChanged();
+    }
+
+    partial void OnSelectedCategoryChanged(string value)
+    {
+        SelectedMediaItems.Clear();
+        RebuildFilteredMediaAndComps();
+        NotifyLibraryStateChanged();
+    }
+
+    partial void OnIsGridViewChanged(bool value)
+    {
+        OnPropertyChanged(nameof(IsListView));
+        OnPropertyChanged(nameof(ShowMediaGrid));
+        OnPropertyChanged(nameof(ShowMediaList));
+    }
 
     partial void OnSelectedItemChanged(ProjectItemNode? value)
     {
+        OnPropertyChanged(nameof(HasSelection));
+
         if (value is null)
         {
             return;
@@ -75,12 +207,52 @@ public sealed partial class ProjectPanelViewModel : ObservableObject
 
         _statusService.SetStatus(value.IsMissing
             ? $"Missing media file: {value.SourcePath ?? value.Name}"
-            : $"Project item selected: {value.Name} ({value.ItemType})");
+            : $"Selected: {value.Name} ({value.FriendlyTypeLabel})");
 
         if (value.CompositionId.HasValue)
         {
             _session.SelectComposition(value.CompositionId.Value);
         }
+    }
+
+    public void UpdateSelectedMediaItems(IEnumerable<ProjectItemNode> selectedNodes)
+    {
+        SelectedMediaItems.Clear();
+        foreach (var node in selectedNodes)
+        {
+            SelectedMediaItems.Add(node);
+        }
+
+        if (SelectedMediaItems.Count > 0)
+        {
+            SelectedItem = SelectedMediaItems[^1];
+        }
+    }
+
+    [RelayCommand]
+    private void SelectCategory(string? category)
+    {
+        if (string.IsNullOrWhiteSpace(category))
+        {
+            return;
+        }
+
+        SelectedCategory = category;
+    }
+
+    [RelayCommand]
+    private void SetGridView() => IsGridView = true;
+
+    [RelayCommand]
+    private void SetListView() => IsGridView = false;
+
+    [RelayCommand]
+    private void ToggleViewMode() => IsGridView = !IsGridView;
+
+    [RelayCommand]
+    private void ClearSearch()
+    {
+        SearchQuery = string.Empty;
     }
 
     [RelayCommand]
@@ -101,6 +273,23 @@ public sealed partial class ProjectPanelViewModel : ObservableObject
     }
 
     [RelayCommand]
+    private void AddItemToActiveComposition(ProjectItemNode? node)
+    {
+        var target = node ?? SelectedItem;
+        var comp = _session.ActiveComposition;
+        if (target is null || comp is null || !target.CanDropToTimeline)
+        {
+            return;
+        }
+
+        var layer = _session.AddLayerFromProjectItem(target.ItemId, comp.Width / 2.0, comp.Height / 2.0);
+        if (layer is not null)
+        {
+            _statusService.SetStatus($"Added '{layer.Name}' to {comp.Name}");
+        }
+    }
+
+    [RelayCommand]
     private async Task ImportMediaAsync()
     {
         try
@@ -115,7 +304,7 @@ public sealed partial class ProjectPanelViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            _logger?.LogError("ProjectPanel", "Unhandled exception in ImportMediaAsync dialog/import flow.", ex);
+            _logger?.LogError("MediaLibrary", "Unhandled exception in ImportMediaAsync dialog/import flow.", ex);
             _statusService.SetStatus($"Import error: {ex.Message}");
         }
     }
@@ -148,24 +337,31 @@ public sealed partial class ProjectPanelViewModel : ObservableObject
             var duplicates = results.Count(r => r.IsDuplicate);
             var errors = results.Where(r => !r.IsSuccess && !r.IsDuplicate).ToList();
 
+            if (imported > 0 && IsCompsSelected)
+            {
+                UiThread.Run(() => SelectedCategory = CategoryAllMedia);
+            }
+
             if (errors.Count > 0)
             {
                 _statusService.SetStatus(imported > 0
-                    ? $"Imported {imported} file(s); {errors.Count} failed ({errors[0].ErrorMessage})"
+                    ? $"Imported {imported} file(s); {errors.Count} unsupported/failed ({errors[0].ErrorMessage})"
                     : $"Import failed: {errors[0].ErrorMessage}");
             }
             else if (duplicates > 0)
             {
-                _statusService.SetStatus($"Imported {imported} file(s); skipped {duplicates} duplicate(s)");
+                _statusService.SetStatus(imported > 0
+                    ? $"Imported {imported} file(s); skipped {duplicates} duplicate(s)"
+                    : $"Skipped {duplicates} already-imported file(s)");
             }
             else
             {
-                _statusService.SetStatus($"Imported {imported} media file(s)");
+                _statusService.SetStatus($"Imported {imported} media file(s) to Media Library");
             }
         }
         catch (Exception ex)
         {
-            _logger?.LogError("ProjectPanel", "Unhandled exception in ImportFilesAsync.", ex);
+            _logger?.LogError("MediaLibrary", "Unhandled exception in ImportFilesAsync.", ex);
             _statusService.SetStatus($"Import error: {ex.Message}");
         }
         finally
@@ -189,7 +385,7 @@ public sealed partial class ProjectPanelViewModel : ObservableObject
         }
 
         SelectedItem = target;
-        SetRenamingRecursive(Items, target);
+        SetRenamingAll(target);
     }
 
     [RelayCommand]
@@ -209,7 +405,7 @@ public sealed partial class ProjectPanelViewModel : ObservableObject
         }
 
         _session.RenameProjectItem(node.ItemId, candidate);
-        _statusService.SetStatus($"Renamed project item to {candidate}");
+        _statusService.SetStatus($"Renamed item to {candidate}");
     }
 
     [RelayCommand]
@@ -227,6 +423,13 @@ public sealed partial class ProjectPanelViewModel : ObservableObject
     [RelayCommand]
     private void RemoveProjectItem(ProjectItemNode? node)
     {
+        // Support multi-select batch deletion when deleting from toolbar or context menu on a selected item
+        if (SelectedMediaItems.Count > 1 && (node is null || SelectedMediaItems.Any(s => s.ItemId == node.ItemId)))
+        {
+            RemoveSelectedItems();
+            return;
+        }
+
         var target = node ?? SelectedItem;
         if (target is null || !target.CanRenameOrRemove)
         {
@@ -236,11 +439,44 @@ public sealed partial class ProjectPanelViewModel : ObservableObject
         var name = target.Name;
         if (_session.RemoveProjectItem(target.ItemId))
         {
-            _statusService.SetStatus($"Removed '{name}' from project");
+            SelectedMediaItems.Clear();
+            _statusService.SetStatus($"Removed '{name}' from Media Library");
         }
         else if (target.CompositionId.HasValue)
         {
             _statusService.SetStatus("Cannot delete the last remaining composition");
+        }
+    }
+
+    [RelayCommand]
+    private void RemoveSelectedItems()
+    {
+        var targets = SelectedMediaItems.Where(i => i.CanRenameOrRemove).ToList();
+        if (targets.Count == 0 && SelectedItem is { CanRenameOrRemove: true } single)
+        {
+            targets.Add(single);
+        }
+
+        if (targets.Count == 0)
+        {
+            return;
+        }
+
+        var removed = 0;
+        foreach (var item in targets)
+        {
+            if (_session.RemoveProjectItem(item.ItemId))
+            {
+                removed++;
+            }
+        }
+
+        SelectedMediaItems.Clear();
+        if (removed > 0)
+        {
+            _statusService.SetStatus(removed == 1
+                ? $"Removed '{targets[0].Name}' from Media Library"
+                : $"Removed {removed} items from Media Library");
         }
     }
 
@@ -310,19 +546,39 @@ public sealed partial class ProjectPanelViewModel : ObservableObject
         };
 
         var item = _session.AddProjectAsset(name, kind);
-        _statusService.SetStatus($"Added {kind} object '{item.Name}' — drag onto Composition Viewer to add");
+        _statusService.SetStatus($"Added {kind} object '{item.Name}' — drag onto Composition Viewer or Timeline");
     }
 
-    private static void SetRenamingRecursive(IEnumerable<ProjectItemNode> nodes, ProjectItemNode target)
+    private void SetRenamingAll(ProjectItemNode target)
+    {
+        SetRenamingRecursive(Items, target.ItemId);
+        foreach (var m in MediaItems)
+        {
+            m.IsRenaming = m.ItemId == target.ItemId;
+            if (m.IsRenaming) m.EditableName = m.Name;
+        }
+        foreach (var c in CompositionItems)
+        {
+            c.IsRenaming = c.ItemId == target.ItemId;
+            if (c.IsRenaming) c.EditableName = c.Name;
+        }
+        foreach (var a in GeneratedAssetItems)
+        {
+            a.IsRenaming = a.ItemId == target.ItemId;
+            if (a.IsRenaming) a.EditableName = a.Name;
+        }
+    }
+
+    private static void SetRenamingRecursive(IEnumerable<ProjectItemNode> nodes, Guid targetId)
     {
         foreach (var node in nodes)
         {
-            node.IsRenaming = ReferenceEquals(node, target);
+            node.IsRenaming = node.ItemId == targetId;
             if (node.IsRenaming)
             {
                 node.EditableName = node.Name;
             }
-            SetRenamingRecursive(node.Children, target);
+            SetRenamingRecursive(node.Children, targetId);
         }
     }
 
@@ -350,6 +606,7 @@ public sealed partial class ProjectPanelViewModel : ObservableObject
         TotalItemCount = CountLeafItems(_session.CurrentProject.ProjectItems);
         RebuildVisibleItems();
         SyncActiveCompositionSummary();
+        NotifyLibraryStateChanged();
     }
 
     private void SyncActiveCompositionSummary()
@@ -359,6 +616,15 @@ public sealed partial class ProjectPanelViewModel : ObservableObject
         {
             _statusService.SetActiveComposition(
                 $"{comp.Name} · {comp.Width}×{comp.Height} · {comp.FrameRate:0.##} fps");
+        }
+    }
+
+    private void SyncActiveCompositionMarkers()
+    {
+        var activeId = _session.ActiveComposition?.CompositionId;
+        foreach (var compNode in CompositionItems)
+        {
+            compNode.IsActiveComposition = activeId.HasValue && compNode.CompositionId == activeId.Value;
         }
     }
 
@@ -375,6 +641,142 @@ public sealed partial class ProjectPanelViewModel : ObservableObject
                 Items.Add(mapped);
             }
         }
+
+        RebuildFilteredMediaAndComps();
+    }
+
+    private void RebuildFilteredMediaAndComps()
+    {
+        MediaItems.Clear();
+        CompositionItems.Clear();
+        GeneratedAssetItems.Clear();
+
+        var query = SearchQuery.Trim();
+        var activeCompId = _session.ActiveComposition?.CompositionId;
+        var allLeaves = new List<ProjectItem>();
+        CollectLeafDomainItems(_session.CurrentProject.ProjectItems, allLeaves);
+
+        var totalMedia = 0;
+        foreach (var leaf in allLeaves)
+        {
+            if (leaf.Kind is ProjectItemKind.Footage or ProjectItemKind.Image or ProjectItemKind.Audio)
+            {
+                totalMedia++;
+            }
+
+            var matchesQuery = string.IsNullOrEmpty(query) ||
+                               leaf.Name.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                               leaf.Kind.ToString().Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                               leaf.Details.Contains(query, StringComparison.OrdinalIgnoreCase);
+
+            if (!matchesQuery)
+            {
+                continue;
+            }
+
+            if (leaf.Kind == ProjectItemKind.Composition)
+            {
+                var compNode = CreateLeafNode(leaf, activeCompId);
+                CompositionItems.Add(compNode);
+                continue;
+            }
+
+            if (leaf.Kind is ProjectItemKind.Solid or ProjectItemKind.Text or ProjectItemKind.Shape)
+            {
+                GeneratedAssetItems.Add(CreateLeafNode(leaf, activeCompId));
+                continue;
+            }
+
+            var matchesCategory = SelectedCategory switch
+            {
+                CategoryVideos => leaf.Kind == ProjectItemKind.Footage,
+                CategoryImages => leaf.Kind == ProjectItemKind.Image,
+                CategoryAudio => leaf.Kind == ProjectItemKind.Audio,
+                CategoryAllMedia => leaf.Kind is ProjectItemKind.Footage or ProjectItemKind.Image or ProjectItemKind.Audio,
+                _ => false
+            };
+
+            if (matchesCategory)
+            {
+                MediaItems.Add(CreateLeafNode(leaf, activeCompId));
+            }
+        }
+
+        TotalImportedMediaCount = totalMedia;
+
+        // Prune stale multi-selection IDs
+        var visibleIds = MediaItems.Select(m => m.ItemId).ToHashSet();
+        for (var i = SelectedMediaItems.Count - 1; i >= 0; i--)
+        {
+            if (!visibleIds.Contains(SelectedMediaItems[i].ItemId))
+            {
+                SelectedMediaItems.RemoveAt(i);
+            }
+        }
+    }
+
+    private static void CollectLeafDomainItems(IEnumerable<ProjectItem> source, List<ProjectItem> results)
+    {
+        foreach (var item in source)
+        {
+            if (item.Kind != ProjectItemKind.Folder)
+            {
+                results.Add(item);
+            }
+            if (item.Children.Count > 0)
+            {
+                CollectLeafDomainItems(item.Children, results);
+            }
+        }
+    }
+
+    private ProjectItemNode CreateLeafNode(ProjectItem item, Guid? activeCompId)
+    {
+        var asset = item.MediaAssetId.HasValue
+            ? _session.CurrentProject.FindMediaAsset(item.MediaAssetId.Value)
+            : null;
+        var isMissing = asset?.Status == MediaImportStatus.Missing;
+        var thumb = LoadThumbnailSafe(asset?.ThumbnailPath);
+
+        return new ProjectItemNode
+        {
+            ItemId = item.ItemId,
+            CompositionId = item.CompositionId,
+            MediaAssetId = item.MediaAssetId,
+            SourcePath = asset?.FilePath ?? item.SourcePath,
+            Kind = item.Kind,
+            Name = item.Name,
+            ItemType = item.Kind.ToString(),
+            Details = item.Details,
+            IconKey = GetIconKey(item.Kind),
+            ThumbnailBitmap = thumb,
+            IsMissing = isMissing,
+            IsActiveComposition = activeCompId.HasValue && item.CompositionId == activeCompId.Value,
+            EditableName = item.Name
+        };
+    }
+
+    private void NotifyLibraryStateChanged()
+    {
+        OnPropertyChanged(nameof(IsAllMediaSelected));
+        OnPropertyChanged(nameof(IsVideosSelected));
+        OnPropertyChanged(nameof(IsImagesSelected));
+        OnPropertyChanged(nameof(IsAudioSelected));
+        OnPropertyChanged(nameof(IsCompsSelected));
+        OnPropertyChanged(nameof(IsMediaCategorySelected));
+        OnPropertyChanged(nameof(HasAnyImportedMedia));
+        OnPropertyChanged(nameof(HasVisibleMedia));
+        OnPropertyChanged(nameof(ShowEmptyMediaState));
+        OnPropertyChanged(nameof(ShowMediaGrid));
+        OnPropertyChanged(nameof(ShowMediaList));
+        OnPropertyChanged(nameof(ShowCompactImportControls));
+        OnPropertyChanged(nameof(HasSearchQuery));
+        OnPropertyChanged(nameof(HasSelection));
+        OnPropertyChanged(nameof(HeaderCountLabel));
+        OnPropertyChanged(nameof(SelectionSummaryLabel));
+        OnPropertyChanged(nameof(EmptyStateHeading));
+        OnPropertyChanged(nameof(EmptyStateInstruction));
+        OnPropertyChanged(nameof(EmptyStateFormats));
     }
 
     private ProjectItemNode? MapNode(ProjectItem item, string query)
@@ -402,28 +804,8 @@ public sealed partial class ProjectPanelViewModel : ObservableObject
             ? _expandedStateCache.GetValueOrDefault(item.ItemId, true)
             : true;
 
-        var asset = item.MediaAssetId.HasValue
-            ? _session.CurrentProject.FindMediaAsset(item.MediaAssetId.Value)
-            : null;
-        var isMissing = asset?.Status == MediaImportStatus.Missing;
-        var thumb = LoadThumbnailSafe(asset?.ThumbnailPath);
-
-        var node = new ProjectItemNode
-        {
-            ItemId = item.ItemId,
-            CompositionId = item.CompositionId,
-            MediaAssetId = item.MediaAssetId,
-            SourcePath = asset?.FilePath ?? item.SourcePath,
-            Kind = item.Kind,
-            Name = item.Name,
-            ItemType = item.Kind.ToString(),
-            Details = item.Details,
-            IconKey = GetIconKey(item.Kind),
-            ThumbnailBitmap = thumb,
-            IsMissing = isMissing,
-            IsExpanded = isExpanded,
-            EditableName = item.Name
-        };
+        var node = CreateLeafNode(item, _session.ActiveComposition?.CompositionId);
+        node.IsExpanded = isExpanded;
 
         foreach (var child in children)
         {
@@ -485,7 +867,7 @@ public sealed partial class ProjectPanelViewModel : ObservableObject
         ProjectItemKind.Folder => "IconFolder",
         ProjectItemKind.Composition => "IconComposition",
         ProjectItemKind.Footage => "IconFootage",
-        ProjectItemKind.Image => "IconFootage",
+        ProjectItemKind.Image => "IconImage",
         ProjectItemKind.Audio => "IconAudio",
         ProjectItemKind.Solid => "IconSolid",
         ProjectItemKind.Text => "IconTypeTool",

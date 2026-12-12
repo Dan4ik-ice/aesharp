@@ -85,6 +85,8 @@ public interface IProjectSessionService
     void PreviewLayerTransform(Guid layerId, Transform previewTransform);
     void CommitLayerTransform(Guid layerId, Transform initialTransform, Transform finalTransform);
     void SetLayerText(Guid layerId, string text);
+    void UpdateLayerCrop(Guid layerId, CropRect newCrop, CropAspectPreset? aspectPreset = null);
+    void ResetLayerCrop(Guid layerId);
 
     // Animation & Keyframe management
     Keyframe AddOrUpdateKeyframe(

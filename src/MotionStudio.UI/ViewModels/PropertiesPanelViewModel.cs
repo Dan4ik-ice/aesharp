@@ -26,6 +26,12 @@ public sealed partial class PropertiesPanelViewModel : ObservableObject
     public bool IsLayerLocked => SelectedLayer?.IsLocked ?? false;
     public bool CanEditSelectedLayer => HasSelectedLayer && !IsLayerLocked;
     public bool IsTextLayerSelected => SelectedLayer?.LayerType == LayerType.Text;
+    public string ActiveCompName => _session.ActiveComposition?.Name ?? "None";
+    public string ActiveCompResolution => _session.ActiveComposition is { } c ? $"{c.Width} × {c.Height}" : "—";
+    public string ActiveCompFrameRate => _session.ActiveComposition is { } c ? $"{c.FrameRate:0.##} fps" : "—";
+    public string ActiveCompDuration => _session.ActiveComposition is { } c ? $"{c.Duration.TotalSeconds:0.##} s" : "—";
+    public string ActiveCompLayerCount => _session.ActiveComposition is { } c ? $"{c.Layers.Count}" : "0";
+    public string SelectedLayerColorHex => SelectedLayer?.LabelColorHex ?? "#3B82F6";
     public ObservableCollection<AppliedEffectItem> AppliedEffects { get; } = [];
     public bool HasAppliedEffects => AppliedEffects.Count > 0;
     public bool ShowNoEffectsHint => HasSelectedLayer && AppliedEffects.Count == 0;
@@ -498,6 +504,12 @@ public sealed partial class PropertiesPanelViewModel : ObservableObject
         OnPropertyChanged(nameof(TextContent));
         OnPropertyChanged(nameof(LayerHeader));
         OnPropertyChanged(nameof(LayerTypeBadge));
+        OnPropertyChanged(nameof(SelectedLayerColorHex));
+        OnPropertyChanged(nameof(ActiveCompName));
+        OnPropertyChanged(nameof(ActiveCompResolution));
+        OnPropertyChanged(nameof(ActiveCompFrameRate));
+        OnPropertyChanged(nameof(ActiveCompDuration));
+        OnPropertyChanged(nameof(ActiveCompLayerCount));
         OnPropertyChanged(nameof(PositionX));
         OnPropertyChanged(nameof(PositionY));
         OnPropertyChanged(nameof(ScaleX));
