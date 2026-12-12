@@ -3,22 +3,42 @@ bin/
 obj/
 [Dd]ebug/
 [Rr]elease/
+x64/
+x86/
+artifacts/
 
 # IDE / editor
 .vs/
 .vscode/
+.idea/
 *.user
 *.suo
+*.userosscache
+*.sln.docstates
+*.DotSettings.user
 
-# Test results
+# NuGet / packages
+*.nupkg
+*.snupkg
+packages/
+
+# Test results & coverage
 TestResults/
+coverage*.xml
+*.trx
 
 # OS
 Thumbs.db
+Desktop.ini
 .DS_Store
 
-# Local media / logs
+# Local caches, databases & logs
 *.log
+*.tmp
+*.cache
+*.db
+*.db-shm
+*.db-wal
 
 # AI tooling
 .agent/
