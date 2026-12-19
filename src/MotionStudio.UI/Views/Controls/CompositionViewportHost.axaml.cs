@@ -2,8 +2,10 @@ using System.Collections;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Media.Imaging;
 using MotionStudio.UI.Models;
+using MotionStudio.UI.Services;
 using MotionStudio.UI.ViewModels;
 using MotionStudio.UI.Views.Panels;
 
@@ -51,6 +53,21 @@ public sealed class ViewportCropDragEventArgs(Guid layerId, CropHandleKind handl
     public Point SurfacePoint { get; } = surfacePoint;
 }
 
+public sealed class ViewportZoomAtPointEventArgs(double scaleDelta, Point containerCursorPoint, Size containerSize, bool snapToQuarterStep) : EventArgs
+{
+    public double ScaleDelta { get; } = scaleDelta;
+    public Point ContainerCursorPoint { get; } = containerCursorPoint;
+    public Size ContainerSize { get; } = containerSize;
+    public bool SnapToQuarterStep { get; } = snapToQuarterStep;
+}
+
+public sealed class ViewportPanDeltaEventArgs(Vector delta, Size containerSize, bool viaSpaceHold) : EventArgs
+{
+    public Vector Delta { get; } = delta;
+    public Size ContainerSize { get; } = containerSize;
+    public bool ViaSpaceHold { get; } = viaSpaceHold;
+}
+
 public partial class CompositionViewportHost : UserControl
 {
     public static readonly StyledProperty<double> SurfaceWidthProperty =
@@ -95,6 +112,21 @@ public partial class CompositionViewportHost : UserControl
     public static readonly StyledProperty<bool> ShowEmptyGuideProperty =
         AvaloniaProperty.Register<CompositionViewportHost, bool>(nameof(ShowEmptyGuide), true);
 
+    public static readonly StyledProperty<double> PanOffsetXProperty =
+        AvaloniaProperty.Register<CompositionViewportHost, double>(nameof(PanOffsetX));
+
+    public static readonly StyledProperty<double> PanOffsetYProperty =
+        AvaloniaProperty.Register<CompositionViewportHost, double>(nameof(PanOffsetY));
+
+    public static readonly StyledProperty<string> ActiveToolIdProperty =
+        AvaloniaProperty.Register<CompositionViewportHost, string>(nameof(ActiveToolId), "select");
+
+    public static readonly StyledProperty<bool> IsSpacePanHeldProperty =
+        AvaloniaProperty.Register<CompositionViewportHost, bool>(nameof(IsSpacePanHeld));
+
+    public static readonly StyledProperty<bool> IsAltKeyHeldProperty =
+        AvaloniaProperty.Register<CompositionViewportHost, bool>(nameof(IsAltKeyHeld));
+
     public static readonly DirectProperty<CompositionViewportHost, bool> ShowCpuCheckerboardProperty =
         AvaloniaProperty.RegisterDirect<CompositionViewportHost, bool>(
             nameof(ShowCpuCheckerboard),
@@ -104,6 +136,9 @@ public partial class CompositionViewportHost : UserControl
     private Guid? _scalingLayerId;
     private (Guid LayerId, CropHandleKind Handle)? _cropDrag;
     private Point _dragStartSurfacePoint;
+    private bool _isPanning;
+    private bool _panStartedViaSpace;
+    private Point _lastPanContainerPoint;
 
     public double SurfaceWidth { get => GetValue(SurfaceWidthProperty); set => SetValue(SurfaceWidthProperty, value); }
     public double SurfaceHeight { get => GetValue(SurfaceHeightProperty); set => SetValue(SurfaceHeightProperty, value); }
@@ -119,6 +154,11 @@ public partial class CompositionViewportHost : UserControl
     public Bitmap? GpuFrameBitmap { get => GetValue(GpuFrameBitmapProperty); set => SetValue(GpuFrameBitmapProperty, value); }
     public bool IsGpuRenderingActive { get => GetValue(IsGpuRenderingActiveProperty); set => SetValue(IsGpuRenderingActiveProperty, value); }
     public bool ShowEmptyGuide { get => GetValue(ShowEmptyGuideProperty); set => SetValue(ShowEmptyGuideProperty, value); }
+    public double PanOffsetX { get => GetValue(PanOffsetXProperty); set => SetValue(PanOffsetXProperty, value); }
+    public double PanOffsetY { get => GetValue(PanOffsetYProperty); set => SetValue(PanOffsetYProperty, value); }
+    public string ActiveToolId { get => GetValue(ActiveToolIdProperty); set => SetValue(ActiveToolIdProperty, value); }
+    public bool IsSpacePanHeld { get => GetValue(IsSpacePanHeldProperty); set => SetValue(IsSpacePanHeldProperty, value); }
+    public bool IsAltKeyHeld { get => GetValue(IsAltKeyHeldProperty); set => SetValue(IsAltKeyHeldProperty, value); }
 
     public bool ShowCpuCheckerboard => ShowCheckerboard && !IsGpuRenderingActive;
 
@@ -126,6 +166,8 @@ public partial class CompositionViewportHost : UserControl
     public event EventHandler<Size>? ContainerSizeChanged;
     public event EventHandler<Size>? ViewportSizeChanged;
     public event EventHandler<int>? ZoomStepRequested;
+    public event EventHandler<ViewportZoomAtPointEventArgs>? ZoomAtPointRequested;
+    public event EventHandler<ViewportPanDeltaEventArgs>? PanDeltaRequested;
     public event EventHandler<ViewportDropEventArgs>? ProjectItemDropped;
     public event EventHandler<ViewportFilesDropEventArgs>? ExternalFilesDropped;
     public event EventHandler<Guid>? ViewportLayerSelected;
@@ -147,6 +189,14 @@ public partial class CompositionViewportHost : UserControl
         AddHandler(DragDrop.DragOverEvent, OnDragEnterOrOver);
         AddHandler(DragDrop.DragLeaveEvent, OnDragLeave);
         AddHandler(DragDrop.DropEvent, OnDrop);
+
+        // Tunnel pointer handlers on the viewport container ensure Hand/Space/Middle pan and
+        // Zoom clicks take priority over layer hit-testing without interfering with Selection/Crop.
+        ViewportContainerGrid.AddHandler(PointerPressedEvent, OnContainerPointerPressed, RoutingStrategies.Tunnel);
+        ViewportContainerGrid.AddHandler(PointerMovedEvent, OnContainerPointerMoved, RoutingStrategies.Tunnel);
+        ViewportContainerGrid.AddHandler(PointerReleasedEvent, OnContainerPointerReleased, RoutingStrategies.Tunnel);
+        ViewportContainerGrid.AddHandler(PointerCaptureLostEvent, OnContainerPointerCaptureLost, RoutingStrategies.Tunnel);
+        ViewportContainerGrid.AddHandler(PointerWheelChangedEvent, OnContainerPointerWheelChanged, RoutingStrategies.Tunnel);
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
@@ -156,6 +206,48 @@ public partial class CompositionViewportHost : UserControl
         {
             RaisePropertyChanged(ShowCpuCheckerboardProperty, !ShowCpuCheckerboard, ShowCpuCheckerboard);
         }
+        else if (change.Property == ActiveToolIdProperty ||
+                 change.Property == IsSpacePanHeldProperty ||
+                 change.Property == IsAltKeyHeldProperty)
+        {
+            if (change.Property == ActiveToolIdProperty)
+            {
+                // Cleanly abort any stale interaction when switching tools
+                if (_cropDrag.HasValue) FinishCropDrag(null);
+                if (_draggingLayerId.HasValue) FinishLayerDrag(cancelled: true, null);
+                if (_scalingLayerId.HasValue) FinishLayerScale(cancelled: true, null);
+            }
+
+            UpdateViewportCursor();
+        }
+    }
+
+    private void UpdateViewportCursor()
+    {
+        if (ViewportContainerGrid is null)
+        {
+            return;
+        }
+
+        if (_isPanning)
+        {
+            ViewportContainerGrid.Cursor = ViewportCursors.GrabbingHand;
+            return;
+        }
+
+        if (IsSpacePanHeld || string.Equals(ActiveToolId, "hand", StringComparison.OrdinalIgnoreCase))
+        {
+            ViewportContainerGrid.Cursor = ViewportCursors.OpenHand;
+            return;
+        }
+
+        if (string.Equals(ActiveToolId, "zoom", StringComparison.OrdinalIgnoreCase))
+        {
+            ViewportContainerGrid.Cursor = IsAltKeyHeld ? ViewportCursors.ZoomOut : ViewportCursors.ZoomIn;
+            return;
+        }
+
+        ViewportContainerGrid.Cursor = Cursor.Default;
     }
 
     private void OnContainerSizeChanged(object? sender, SizeChangedEventArgs e)
@@ -166,11 +258,123 @@ public partial class CompositionViewportHost : UserControl
         }
     }
 
+    private void OnContainerPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        var point = e.GetCurrentPoint(ViewportContainerGrid);
+        var props = point.Properties;
+        var containerSize = ViewportContainerGrid.Bounds.Size;
+
+        // 1. Middle-Mouse drag (any tool), Spacebar + Left-Drag (any tool), or Hand Tool + Left-Drag -> Pan
+        var isHandTool = string.Equals(ActiveToolId, "hand", StringComparison.OrdinalIgnoreCase);
+        var isZoomTool = string.Equals(ActiveToolId, "zoom", StringComparison.OrdinalIgnoreCase);
+
+        if (props.IsMiddleButtonPressed ||
+            (props.IsLeftButtonPressed && (IsSpacePanHeld || isHandTool)))
+        {
+            Focus();
+            _isPanning = true;
+            _panStartedViaSpace = IsSpacePanHeld && props.IsLeftButtonPressed;
+            _lastPanContainerPoint = point.Position;
+            UpdateViewportCursor();
+            e.Pointer.Capture(ViewportContainerGrid);
+            e.Handled = true;
+            return;
+        }
+
+        // 2. Zoom Tool: Left-Click zooms IN (+25% at cursor); Alt+Left-Click or Right-Click zooms OUT (-25% at cursor)
+        if (isZoomTool)
+        {
+            if (props.IsRightButtonPressed || (props.IsLeftButtonPressed && (e.KeyModifiers.HasFlag(KeyModifiers.Alt) || IsAltKeyHeld)))
+            {
+                Focus();
+                ZoomAtPointRequested?.Invoke(this, new ViewportZoomAtPointEventArgs(-0.25, point.Position, containerSize, snapToQuarterStep: true));
+                e.Handled = true;
+                return;
+            }
+
+            if (props.IsLeftButtonPressed)
+            {
+                Focus();
+                ZoomAtPointRequested?.Invoke(this, new ViewportZoomAtPointEventArgs(+0.25, point.Position, containerSize, snapToQuarterStep: true));
+                e.Handled = true;
+                return;
+            }
+        }
+    }
+
+    private void OnContainerPointerMoved(object? sender, PointerEventArgs e)
+    {
+        if (!_isPanning)
+        {
+            return;
+        }
+
+        var point = e.GetCurrentPoint(ViewportContainerGrid);
+        var props = point.Properties;
+        if (!props.IsLeftButtonPressed && !props.IsMiddleButtonPressed)
+        {
+            FinishPan(e.Pointer);
+            return;
+        }
+
+        var delta = point.Position - _lastPanContainerPoint;
+        _lastPanContainerPoint = point.Position;
+
+        if (Math.Abs(delta.X) > 0.01 || Math.Abs(delta.Y) > 0.01)
+        {
+            PanDeltaRequested?.Invoke(this, new ViewportPanDeltaEventArgs(delta, ViewportContainerGrid.Bounds.Size, _panStartedViaSpace));
+        }
+
+        e.Handled = true;
+    }
+
+    private void OnContainerPointerReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        if (!_isPanning)
+        {
+            return;
+        }
+
+        FinishPan(e.Pointer);
+        e.Handled = true;
+    }
+
+    private void OnContainerPointerCaptureLost(object? sender, PointerCaptureLostEventArgs e)
+    {
+        if (_isPanning)
+        {
+            FinishPan(e.Pointer);
+        }
+    }
+
+    private void FinishPan(IPointer? pointer)
+    {
+        _isPanning = false;
+        _panStartedViaSpace = false;
+        if (pointer is not null && ReferenceEquals(pointer.Captured, ViewportContainerGrid))
+        {
+            pointer.Capture(null);
+        }
+
+        UpdateViewportCursor();
+    }
+
     private void OnContainerPointerWheelChanged(object? sender, PointerWheelEventArgs e)
     {
-        if (e.KeyModifiers.HasFlag(KeyModifiers.Control))
+        var isZoomTool = string.Equals(ActiveToolId, "zoom", StringComparison.OrdinalIgnoreCase);
+        if (e.KeyModifiers.HasFlag(KeyModifiers.Control) || isZoomTool)
         {
-            ZoomStepRequested?.Invoke(this, e.Delta.Y >= 0 ? 1 : -1);
+            var cursor = e.GetPosition(ViewportContainerGrid);
+            var step = e.Delta.Y >= 0 ? 0.15 : -0.15;
+            if (ZoomAtPointRequested is not null)
+            {
+                ZoomAtPointRequested.Invoke(this, new ViewportZoomAtPointEventArgs(step, cursor, ViewportContainerGrid.Bounds.Size, snapToQuarterStep: false));
+            }
+            else
+            {
+                ZoomStepRequested?.Invoke(this, e.Delta.Y >= 0 ? 1 : -1);
+            }
+
             e.Handled = true;
         }
     }
@@ -212,6 +416,14 @@ public partial class CompositionViewportHost : UserControl
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
+        if (_isPanning)
+        {
+            FinishPan(pointer: null);
+        }
+        if (_cropDrag.HasValue)
+        {
+            FinishCropDrag(pointer: null);
+        }
         if (_draggingLayerId.HasValue)
         {
             FinishLayerDrag(cancelled: true, pointer: null);
@@ -350,7 +562,7 @@ public partial class CompositionViewportHost : UserControl
         }
 
         var point = e.GetCurrentPoint(SurfaceFrameBorder);
-        if (!point.Properties.IsLeftButtonPressed || layer.IsLocked)
+        if (!point.Properties.IsLeftButtonPressed || layer.IsLocked || !layer.ShowCropOverlay)
         {
             return;
         }

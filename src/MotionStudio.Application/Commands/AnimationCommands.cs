@@ -164,12 +164,14 @@ internal sealed class UpdateKeyframeInterpolationCommand(
     KeyframeInterpolation newInterpolation,
     BezierHandle? newInHandle,
     BezierHandle? newOutHandle,
+    TangentMode? newTangentMode,
     Action<Guid?> onApplied) : IUndoableCommand
 {
     private readonly AnimatedProperty _property = layer.GetOrCreateAnimatedProperty(propertyType);
     private KeyframeInterpolation _oldInterpolation;
     private BezierHandle? _oldInHandle;
     private BezierHandle? _oldOutHandle;
+    private TangentMode _oldTangentMode;
     private bool _captured;
 
     public string Description => $"Interpolation ({newInterpolation})";
@@ -187,11 +189,13 @@ internal sealed class UpdateKeyframeInterpolationCommand(
             _oldInterpolation = kf.Interpolation;
             _oldInHandle = kf.InHandle is null ? null : kf.InHandle with { };
             _oldOutHandle = kf.OutHandle is null ? null : kf.OutHandle with { };
+            _oldTangentMode = kf.TangentMode;
             _captured = true;
         }
 
         kf.Interpolation = newInterpolation;
-        kf.SetHandles(newInHandle, newOutHandle);
+        var (defaultIn, defaultOut) = BezierHandle.GetDefaultHandles(newInterpolation);
+        kf.SetHandles(newInHandle ?? defaultIn, newOutHandle ?? defaultOut, newTangentMode ?? kf.TangentMode);
         onApplied(layer.LayerId);
     }
 
@@ -204,7 +208,124 @@ internal sealed class UpdateKeyframeInterpolationCommand(
         }
 
         kf.Interpolation = _oldInterpolation;
-        kf.SetHandles(_oldInHandle, _oldOutHandle);
+        kf.SetHandles(_oldInHandle, _oldOutHandle, _oldTangentMode);
+        onApplied(layer.LayerId);
+    }
+}
+
+internal sealed class CommitKeyframeTangentsCommand(
+    Layer layer,
+    IReadOnlyList<KeyframeTangentChange> initialStates,
+    IReadOnlyList<KeyframeTangentChange> finalStates,
+    string description,
+    Action<Guid?> onApplied) : IUndoableCommand
+{
+    public string Description => description;
+
+    public void Execute()
+    {
+        ApplyStates(finalStates);
+        onApplied(layer.LayerId);
+    }
+
+    public void Undo()
+    {
+        ApplyStates(initialStates);
+        onApplied(layer.LayerId);
+    }
+
+    private void ApplyStates(IReadOnlyList<KeyframeTangentChange> states)
+    {
+        foreach (var state in states)
+        {
+            var kf = layer.GetAnimatedProperty(state.PropertyType)?.FindKeyframe(state.KeyframeId);
+            if (kf is null)
+            {
+                continue;
+            }
+
+            kf.Interpolation = state.Interpolation;
+            kf.SetHandles(state.InHandle, state.OutHandle, state.TangentMode);
+        }
+    }
+}
+
+internal sealed class CommitBatchMoveKeyframesCommand(
+    Layer layer,
+    IReadOnlyList<KeyframeTransformDelta> initialStates,
+    IReadOnlyList<KeyframeTransformDelta> finalStates,
+    Action<Guid?> onApplied) : IUndoableCommand
+{
+    public string Description => finalStates.Count == 1
+        ? $"Move Keyframe ({finalStates[0].PropertyType})"
+        : $"Move {finalStates.Count} Keyframes";
+
+    public void Execute()
+    {
+        ApplyDeltas(finalStates);
+        onApplied(layer.LayerId);
+    }
+
+    public void Undo()
+    {
+        ApplyDeltas(initialStates);
+        onApplied(layer.LayerId);
+    }
+
+    private void ApplyDeltas(IReadOnlyList<KeyframeTransformDelta> states)
+    {
+        var touchedProps = new HashSet<AnimatedProperty>();
+        foreach (var state in states)
+        {
+            var prop = layer.GetAnimatedProperty(state.PropertyType);
+            var kf = prop?.FindKeyframe(state.KeyframeId);
+            if (prop is null || kf is null)
+            {
+                continue;
+            }
+
+            kf.SetFrame(Math.Max(0L, state.Frame));
+            kf.SetValue(state.Value);
+            touchedProps.Add(prop);
+        }
+
+        foreach (var prop in touchedProps)
+        {
+            prop.SortKeyframes();
+        }
+    }
+}
+
+internal sealed class BatchRemoveKeyframesCommand(
+    Layer layer,
+    IReadOnlyList<(AnimatedPropertyType PropertyType, Keyframe Keyframe)> targets,
+    Action<Guid?> onApplied) : IUndoableCommand
+{
+    public string Description => targets.Count == 1
+        ? $"Delete Keyframe ({targets[0].PropertyType})"
+        : $"Delete {targets.Count} Keyframes";
+
+    public void Execute()
+    {
+        foreach (var (propType, kf) in targets)
+        {
+            layer.GetAnimatedProperty(propType)?.RemoveKeyframe(kf.KeyframeId);
+        }
+
+        onApplied(layer.LayerId);
+    }
+
+    public void Undo()
+    {
+        foreach (var (propType, kf) in targets)
+        {
+            var prop = layer.GetOrCreateAnimatedProperty(propType);
+            if (prop.FindKeyframe(kf.KeyframeId) is null && !prop.HasDuplicateAtFrame(kf.Frame))
+            {
+                prop.InsertKeyframe(kf);
+            }
+        }
+
         onApplied(layer.LayerId);
     }
 }

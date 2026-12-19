@@ -1,0 +1,509 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MotionStudio.UI.ViewModels"
+             xmlns:domain="using:MotionStudio.Domain"
+             x:Class="MotionStudio.UI.Views.Panels.TextPanelView"
+             x:DataType="vm:TextPanelViewModel"
+             x:Name="TextPanelRoot">
+  <UserControl.Styles>
+    <Style Selector="Button.preset-card-btn">
+      <Setter Property="Background" Value="#0DFFFFFF" />
+      <Setter Property="BorderBrush" Value="#16FFFFFF" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="11" />
+      <Setter Property="Padding" Value="7,7" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Button.preset-card-btn:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="#18FFFFFF" />
+      <Setter Property="BorderBrush" Value="{StaticResource StudioAccentBrush}" />
+    </Style>
+    <Style Selector="Button.swatch-btn">
+      <Setter Property="Width" Value="18" />
+      <Setter Property="Height" Value="18" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="CornerRadius" Value="999" />
+      <Setter Property="BorderBrush" Value="#2EFFFFFF" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Button.fmt-btn">
+      <Setter Property="Background" Value="#12FFFFFF" />
+      <Setter Property="Foreground" Value="{StaticResource StudioTextSecondaryBrush}" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="CornerRadius" Value="999" />
+      <Setter Property="Height" Value="26" />
+      <Setter Property="MinWidth" Value="30" />
+      <Setter Property="Padding" Value="8,0" />
+      <Setter Property="FontSize" Value="11" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Button.fmt-btn.active /template/ ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource StudioAccentBrush}" />
+      <Setter Property="Foreground" Value="#FFFFFF" />
+    </Style>
+  </UserControl.Styles>
+
+  <Border Classes="studio-panel">
+    <Grid RowDefinitions="Auto,*,Auto">
+      <!-- 1. Header -->
+      <Border Grid.Row="0" Classes="studio-panel-header">
+        <Grid ColumnDefinitions="Auto,*,Auto">
+          <Border Classes="panel-tab-active">
+            <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+              <Path Data="{StaticResource IconTypeTool}" Width="12" Height="12" Stretch="Uniform"
+                    Stroke="{StaticResource StudioTextSecondaryBrush}" StrokeThickness="1.35" StrokeLineCap="Round" />
+              <TextBlock Text="Text" Classes="panel-title" />
+            </StackPanel>
+          </Border>
+
+          <Button Grid.Column="2"
+                  Classes="studio-btn-accent"
+                  Padding="9,2"
+                  Height="22"
+                  FontSize="10.5"
+                  Command="{Binding AddTextCommand}"
+                  ToolTip.Tip="Insert a new Text layer at the current playhead">
+            <TextBlock Text="+ Add Text" VerticalAlignment="Center" />
+          </Button>
+        </Grid>
+      </Border>
+
+      <!-- 2. Scrollable Body -->
+      <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="10" Spacing="10">
+          <!-- Ready-to-Use Style Presets Grid (always clickable: styles selected Text layer or creates a new one) -->
+          <StackPanel Spacing="6">
+            <TextBlock Text="STYLE PRESETS" Classes="section-heading" />
+            <ItemsControl ItemsSource="{Binding StylePresets}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <UniformGrid Columns="2" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:TextStylePresetItem">
+                  <Button Classes="preset-card-btn"
+                          Margin="2"
+                          Command="{Binding #TextPanelRoot.((vm:TextPanelViewModel)DataContext).ApplyPresetCommand}"
+                          CommandParameter="{Binding}"
+                          ToolTip.Tip="Apply style to selected Text layer, or create a new Text layer at playhead">
+                    <StackPanel Spacing="3">
+                      <Border Height="26"
+                              CornerRadius="3"
+                              Background="{Binding PreviewBgColorHex}"
+                              BorderBrush="{Binding PreviewBorderColorHex}"
+                              BorderThickness="1"
+                              Padding="4,0">
+                        <TextBlock Text="{Binding Name}"
+                                   FontSize="11"
+                                   FontWeight="Bold"
+                                   Foreground="{Binding PreviewTextColorHex}"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Center"
+                                   TextTrimming="CharacterEllipsis" />
+                      </Border>
+                      <TextBlock Text="{Binding Subtitle}"
+                                 FontSize="9.5"
+                                 Foreground="{StaticResource StudioTextMutedBrush}"
+                                 HorizontalAlignment="Center"
+                                 TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+
+          <Border Height="1" Background="{StaticResource StudioBorderSubtleBrush}" />
+
+          <!-- Empty State Guidance when no Text layer is selected -->
+          <Border IsVisible="{Binding ShowNoTextSelectedHint}"
+                  Background="{StaticResource StudioBgCanvasBrush}"
+                  BorderBrush="{StaticResource StudioBorderSubtleBrush}"
+                  BorderThickness="1"
+                  CornerRadius="6"
+                  Padding="12,16">
+            <StackPanel Spacing="8" HorizontalAlignment="Center">
+              <TextBlock Text="Select or Add a Text Layer"
+                         FontSize="12"
+                         FontWeight="SemiBold"
+                         Foreground="{StaticResource StudioTextPrimaryBrush}"
+                         HorizontalAlignment="Center" />
+              <TextBlock Text="Click + Add Text or choose a style preset above to insert text at the playhead and customize fonts, stroke, shadow, glow, caption pills, and gradients."
+                         FontSize="10.5"
+                         Foreground="{StaticResource StudioTextSecondaryBrush}"
+                         TextWrapping="Wrap"
+                         TextAlignment="Center" />
+            </StackPanel>
+          </Border>
+
+          <!-- Selected Text Layer Typography & Text Effects Controls -->
+          <StackPanel IsVisible="{Binding HasSelectedTextLayer}"
+                      IsEnabled="{Binding CanEditSelectedText}"
+                      Spacing="10">
+            <!-- Selected Text Layer Context -->
+            <Border Background="{StaticResource StudioBgHeaderBrush}"
+                    BorderBrush="{StaticResource StudioBorderSubtleBrush}"
+                    BorderThickness="1"
+                    CornerRadius="4"
+                    Padding="8,5">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="{Binding SelectedLayerTitle}"
+                           FontSize="11"
+                           FontWeight="SemiBold"
+                           Foreground="{StaticResource StudioTextPrimaryBrush}"
+                           TextTrimming="CharacterEllipsis" />
+                <TextBlock Grid.Column="1"
+                           Text="TEXT"
+                           FontSize="9.5"
+                           Foreground="{StaticResource StudioAccentBrush}"
+                           VerticalAlignment="Center" />
+              </Grid>
+            </Border>
+
+            <!-- Text Content -->
+            <StackPanel Spacing="4">
+              <TextBlock Text="TEXT CONTENT" Classes="section-heading" />
+              <TextBox Classes="studio-input"
+                       Text="{Binding TextContent, Mode=TwoWay}"
+                       AcceptsReturn="True"
+                       TextWrapping="Wrap"
+                       MinHeight="46"
+                       MaxHeight="92"
+                       Watermark="Enter text..." />
+            </StackPanel>
+
+            <!-- Typography & System Fonts -->
+            <StackPanel Spacing="6">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="TYPOGRAPHY" Classes="section-heading" />
+                <TextBlock Grid.Column="1" Text="{Binding FontCountLabel}" FontSize="9.5" Foreground="{StaticResource StudioTextMutedBrush}" />
+              </Grid>
+
+              <!-- Font Search + System Font Selector -->
+              <TextBox Classes="studio-input"
+                       Text="{Binding FontSearchQuery, Mode=TwoWay}"
+                       Watermark="Filter system fonts..." />
+              <ComboBox Classes="studio-combo"
+                        HorizontalAlignment="Stretch"
+                        ItemsSource="{Binding FilteredFontFamilies}"
+                        SelectedItem="{Binding SelectedFontFamily, Mode=TwoWay}"
+                        ToolTip.Tip="Installed system font families" />
+
+              <!-- Style Toggles: Bold, Italic, Alignment -->
+              <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto,Auto">
+                <Button Grid.Column="0" Classes="fmt-btn" Classes.active="{Binding IsBold}"
+                        Command="{Binding ToggleBoldCommand}" Margin="0,0,4,0" ToolTip.Tip="Bold">
+                  <TextBlock Text="B" FontWeight="Bold" />
+                </Button>
+                <Button Grid.Column="1" Classes="fmt-btn" Classes.active="{Binding IsItalic}"
+                        Command="{Binding ToggleItalicCommand}" ToolTip.Tip="Italic">
+                  <TextBlock Text="I" FontStyle="Italic" />
+                </Button>
+
+                <Button Grid.Column="3" Classes="fmt-btn" Classes.active="{Binding IsAlignLeft}"
+                        Command="{Binding SetAlignmentCommand}" CommandParameter="{x:Static domain:TextHorizontalAlignment.Left}"
+                        Margin="0,0,3,0" ToolTip.Tip="Align Left" Content="L" />
+                <Button Grid.Column="4" Classes="fmt-btn" Classes.active="{Binding IsAlignCenter}"
+                        Command="{Binding SetAlignmentCommand}" CommandParameter="{x:Static domain:TextHorizontalAlignment.Center}"
+                        Margin="0,0,3,0" ToolTip.Tip="Align Center" Content="C" />
+                <Button Grid.Column="5" Classes="fmt-btn" Classes.active="{Binding IsAlignRight}"
+                        Command="{Binding SetAlignmentCommand}" CommandParameter="{x:Static domain:TextHorizontalAlignment.Right}"
+                        ToolTip.Tip="Align Right" Content="R" />
+              </Grid>
+
+              <!-- Font Size -->
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="Font Size" Classes="section-label" />
+                <TextBlock Grid.Column="1" Text="{Binding FontSizeLabel}" Classes="tabular-readout" FontSize="10" Foreground="{StaticResource StudioTextSecondaryBrush}" />
+              </Grid>
+              <Slider Classes="studio-slider" Minimum="12" Maximum="220" Value="{Binding FontSize, Mode=TwoWay}" />
+
+              <!-- Letter Spacing (Tracking) -->
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="Letter Spacing" Classes="section-label" />
+                <TextBlock Grid.Column="1" Text="{Binding LetterSpacingLabel}" Classes="tabular-readout" FontSize="10" Foreground="{StaticResource StudioTextSecondaryBrush}" />
+              </Grid>
+              <Slider Classes="studio-slider" Minimum="-10" Maximum="40" Value="{Binding LetterSpacing, Mode=TwoWay}" />
+
+              <!-- Line Height -->
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="Line Height" Classes="section-label" />
+                <TextBlock Grid.Column="1" Text="{Binding LineHeightLabel}" Classes="tabular-readout" FontSize="10" Foreground="{StaticResource StudioTextSecondaryBrush}" />
+              </Grid>
+              <Slider Classes="studio-slider" Minimum="0.7" Maximum="2.5" Value="{Binding LineHeight, Mode=TwoWay}" />
+
+              <!-- Text Color -->
+              <Grid ColumnDefinitions="64,*" Margin="0,2,0,0">
+                <TextBlock Text="Color" Classes="section-label" VerticalAlignment="Center" />
+                <TextBox Grid.Column="1" Classes="studio-input" Text="{Binding TextColorHex, Mode=TwoWay}" />
+              </Grid>
+              <ItemsControl ItemsSource="{Binding ColorSwatches}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <StackPanel Orientation="Horizontal" Spacing="4" />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="x:String">
+                    <Button Classes="swatch-btn" Background="{Binding}"
+                            Command="{Binding #TextPanelRoot.((vm:TextPanelViewModel)DataContext).PickTextColorCommand}"
+                            CommandParameter="{Binding}" ToolTip.Tip="{Binding}" />
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+
+            <Border Height="1" Background="{StaticResource StudioBorderSubtleBrush}" />
+
+            <!-- TEXT EFFECTS -->
+            <TextBlock Text="TEXT EFFECTS" Classes="section-heading" />
+
+            <!-- 1. Stroke / Outline -->
+            <Border Background="{StaticResource StudioBgCanvasBrush}" BorderBrush="{StaticResource StudioBorderSubtleBrush}" BorderThickness="1" CornerRadius="4" Padding="8,6">
+              <StackPanel Spacing="6">
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBlock Text="Stroke / Outline" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource StudioTextPrimaryBrush}" VerticalAlignment="Center" />
+                  <CheckBox Grid.Column="1" IsChecked="{Binding StrokeEnabled, Mode=TwoWay}" Padding="0" MinHeight="0" />
+                </Grid>
+                <StackPanel IsVisible="{Binding StrokeEnabled}" Spacing="5">
+                  <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Text="Thickness" Classes="section-label" />
+                    <TextBlock Grid.Column="1" Text="{Binding StrokeThicknessLabel}" Classes="tabular-readout" FontSize="10" Foreground="{StaticResource StudioTextSecondaryBrush}" />
+                  </Grid>
+                  <Slider Classes="studio-slider" Minimum="0.5" Maximum="24" Value="{Binding StrokeThickness, Mode=TwoWay}" />
+                  <Grid ColumnDefinitions="56,*">
+                    <TextBlock Text="Color" Classes="section-label" VerticalAlignment="Center" />
+                    <TextBox Grid.Column="1" Classes="studio-input" Text="{Binding StrokeColorHex, Mode=TwoWay}" />
+                  </Grid>
+                  <ItemsControl ItemsSource="{Binding ColorSwatches}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="4" /></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="x:String">
+                        <Button Classes="swatch-btn" Background="{Binding}"
+                                Command="{Binding #TextPanelRoot.((vm:TextPanelViewModel)DataContext).PickStrokeColorCommand}"
+                                CommandParameter="{Binding}" />
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </StackPanel>
+            </Border>
+
+            <!-- 2. Text Shadow -->
+            <Border Background="{StaticResource StudioBgCanvasBrush}" BorderBrush="{StaticResource StudioBorderSubtleBrush}" BorderThickness="1" CornerRadius="4" Padding="8,6">
+              <StackPanel Spacing="6">
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBlock Text="Text Shadow" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource StudioTextPrimaryBrush}" VerticalAlignment="Center" />
+                  <CheckBox Grid.Column="1" IsChecked="{Binding ShadowEnabled, Mode=TwoWay}" Padding="0" MinHeight="0" />
+                </Grid>
+                <StackPanel IsVisible="{Binding ShadowEnabled}" Spacing="5">
+                  <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Text="Opacity" Classes="section-label" />
+                    <TextBlock Grid.Column="1" Text="{Binding ShadowOpacityLabel}" Classes="tabular-readout" FontSize="10" Foreground="{StaticResource StudioTextSecondaryBrush}" />
+                  </Grid>
+                  <Slider Classes="studio-slider" Minimum="0" Maximum="100" Value="{Binding ShadowOpacity, Mode=TwoWay}" />
+                  <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Text="Blur Radius" Classes="section-label" />
+                    <TextBlock Grid.Column="1" Text="{Binding ShadowBlurLabel}" Classes="tabular-readout" FontSize="10" Foreground="{StaticResource StudioTextSecondaryBrush}" />
+                  </Grid>
+                  <Slider Classes="studio-slider" Minimum="0" Maximum="32" Value="{Binding ShadowBlurRadius, Mode=TwoWay}" />
+                  <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Text="Offset X" Classes="section-label" />
+                    <TextBlock Grid.Column="1" Text="{Binding ShadowOffsetXLabel}" Classes="tabular-readout" FontSize="10" Foreground="{StaticResource StudioTextSecondaryBrush}" />
+                  </Grid>
+                  <Slider Classes="studio-slider" Minimum="-40" Maximum="40" Value="{Binding ShadowOffsetX, Mode=TwoWay}" />
+                  <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Text="Offset Y" Classes="section-label" />
+                    <TextBlock Grid.Column="1" Text="{Binding ShadowOffsetYLabel}" Classes="tabular-readout" FontSize="10" Foreground="{StaticResource StudioTextSecondaryBrush}" />
+                  </Grid>
+                  <Slider Classes="studio-slider" Minimum="-40" Maximum="40" Value="{Binding ShadowOffsetY, Mode=TwoWay}" />
+                  <Grid ColumnDefinitions="56,*">
+                    <TextBlock Text="Color" Classes="section-label" VerticalAlignment="Center" />
+                    <TextBox Grid.Column="1" Classes="studio-input" Text="{Binding ShadowColorHex, Mode=TwoWay}" />
+                  </Grid>
+                  <ItemsControl ItemsSource="{Binding ColorSwatches}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="4" /></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="x:String">
+                        <Button Classes="swatch-btn" Background="{Binding}"
+                                Command="{Binding #TextPanelRoot.((vm:TextPanelViewModel)DataContext).PickShadowColorCommand}"
+                                CommandParameter="{Binding}" />
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </StackPanel>
+            </Border>
+
+            <!-- 3. Text Glow -->
+            <Border Background="{StaticResource StudioBgCanvasBrush}" BorderBrush="{StaticResource StudioBorderSubtleBrush}" BorderThickness="1" CornerRadius="4" Padding="8,6">
+              <StackPanel Spacing="6">
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBlock Text="Text Glow" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource StudioTextPrimaryBrush}" VerticalAlignment="Center" />
+                  <CheckBox Grid.Column="1" IsChecked="{Binding GlowEnabled, Mode=TwoWay}" Padding="0" MinHeight="0" />
+                </Grid>
+                <StackPanel IsVisible="{Binding GlowEnabled}" Spacing="5">
+                  <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Text="Radius" Classes="section-label" />
+                    <TextBlock Grid.Column="1" Text="{Binding GlowRadiusLabel}" Classes="tabular-readout" FontSize="10" Foreground="{StaticResource StudioTextSecondaryBrush}" />
+                  </Grid>
+                  <Slider Classes="studio-slider" Minimum="1" Maximum="48" Value="{Binding GlowRadius, Mode=TwoWay}" />
+                  <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Text="Intensity" Classes="section-label" />
+                    <TextBlock Grid.Column="1" Text="{Binding GlowIntensityLabel}" Classes="tabular-readout" FontSize="10" Foreground="{StaticResource StudioTextSecondaryBrush}" />
+                  </Grid>
+                  <Slider Classes="studio-slider" Minimum="0" Maximum="200" Value="{Binding GlowIntensity, Mode=TwoWay}" />
+                  <Grid ColumnDefinitions="56,*">
+                    <TextBlock Text="Color" Classes="section-label" VerticalAlignment="Center" />
+                    <TextBox Grid.Column="1" Classes="studio-input" Text="{Binding GlowColorHex, Mode=TwoWay}" />
+                  </Grid>
+                  <ItemsControl ItemsSource="{Binding ColorSwatches}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="4" /></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="x:String">
+                        <Button Classes="swatch-btn" Background="{Binding}"
+                                Command="{Binding #TextPanelRoot.((vm:TextPanelViewModel)DataContext).PickGlowColorCommand}"
+                                CommandParameter="{Binding}" />
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </StackPanel>
+            </Border>
+
+            <!-- 4. Background Box / Caption Pill -->
+            <Border Background="{StaticResource StudioBgCanvasBrush}" BorderBrush="{StaticResource StudioBorderSubtleBrush}" BorderThickness="1" CornerRadius="4" Padding="8,6">
+              <StackPanel Spacing="6">
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBlock Text="Background Box / Pill" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource StudioTextPrimaryBrush}" VerticalAlignment="Center" />
+                  <CheckBox Grid.Column="1" IsChecked="{Binding BackgroundEnabled, Mode=TwoWay}" Padding="0" MinHeight="0" />
+                </Grid>
+                <StackPanel IsVisible="{Binding BackgroundEnabled}" Spacing="5">
+                  <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Text="Opacity" Classes="section-label" />
+                    <TextBlock Grid.Column="1" Text="{Binding BackgroundOpacityLabel}" Classes="tabular-readout" FontSize="10" Foreground="{StaticResource StudioTextSecondaryBrush}" />
+                  </Grid>
+                  <Slider Classes="studio-slider" Minimum="0" Maximum="100" Value="{Binding BackgroundOpacity, Mode=TwoWay}" />
+                  <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Text="Padding X" Classes="section-label" />
+                    <TextBlock Grid.Column="1" Text="{Binding BackgroundPaddingXLabel}" Classes="tabular-readout" FontSize="10" Foreground="{StaticResource StudioTextSecondaryBrush}" />
+                  </Grid>
+                  <Slider Classes="studio-slider" Minimum="0" Maximum="80" Value="{Binding BackgroundPaddingX, Mode=TwoWay}" />
+                  <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Text="Padding Y" Classes="section-label" />
+                    <TextBlock Grid.Column="1" Text="{Binding BackgroundPaddingYLabel}" Classes="tabular-readout" FontSize="10" Foreground="{StaticResource StudioTextSecondaryBrush}" />
+                  </Grid>
+                  <Slider Classes="studio-slider" Minimum="0" Maximum="60" Value="{Binding BackgroundPaddingY, Mode=TwoWay}" />
+                  <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Text="Corner Radius" Classes="section-label" />
+                    <TextBlock Grid.Column="1" Text="{Binding BackgroundCornerRadiusLabel}" Classes="tabular-readout" FontSize="10" Foreground="{StaticResource StudioTextSecondaryBrush}" />
+                  </Grid>
+                  <Slider Classes="studio-slider" Minimum="0" Maximum="48" Value="{Binding BackgroundCornerRadius, Mode=TwoWay}" />
+                  <Grid ColumnDefinitions="56,*">
+                    <TextBlock Text="Color" Classes="section-label" VerticalAlignment="Center" />
+                    <TextBox Grid.Column="1" Classes="studio-input" Text="{Binding BackgroundColorHex, Mode=TwoWay}" />
+                  </Grid>
+                  <ItemsControl ItemsSource="{Binding ColorSwatches}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="4" /></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="x:String">
+                        <Button Classes="swatch-btn" Background="{Binding}"
+                                Command="{Binding #TextPanelRoot.((vm:TextPanelViewModel)DataContext).PickBackgroundColorCommand}"
+                                CommandParameter="{Binding}" />
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </StackPanel>
+            </Border>
+
+            <!-- 5. Gradient Fill -->
+            <Border Background="{StaticResource StudioBgCanvasBrush}" BorderBrush="{StaticResource StudioBorderSubtleBrush}" BorderThickness="1" CornerRadius="4" Padding="8,6">
+              <StackPanel Spacing="6">
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBlock Text="Gradient Fill" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource StudioTextPrimaryBrush}" VerticalAlignment="Center" />
+                  <CheckBox Grid.Column="1" IsChecked="{Binding GradientEnabled, Mode=TwoWay}" Padding="0" MinHeight="0" />
+                </Grid>
+                <StackPanel IsVisible="{Binding GradientEnabled}" Spacing="5">
+                  <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Text="Angle" Classes="section-label" />
+                    <TextBlock Grid.Column="1" Text="{Binding GradientAngleLabel}" Classes="tabular-readout" FontSize="10" Foreground="{StaticResource StudioTextSecondaryBrush}" />
+                  </Grid>
+                  <Slider Classes="studio-slider" Minimum="-180" Maximum="180" Value="{Binding GradientAngle, Mode=TwoWay}" />
+                  <Grid ColumnDefinitions="56,*">
+                    <TextBlock Text="Start" Classes="section-label" VerticalAlignment="Center" />
+                    <TextBox Grid.Column="1" Classes="studio-input" Text="{Binding GradientStartColorHex, Mode=TwoWay}" />
+                  </Grid>
+                  <ItemsControl ItemsSource="{Binding ColorSwatches}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="4" /></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="x:String">
+                        <Button Classes="swatch-btn" Background="{Binding}"
+                                Command="{Binding #TextPanelRoot.((vm:TextPanelViewModel)DataContext).PickGradientStartColorCommand}"
+                                CommandParameter="{Binding}" />
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                  <Grid ColumnDefinitions="56,*">
+                    <TextBlock Text="End" Classes="section-label" VerticalAlignment="Center" />
+                    <TextBox Grid.Column="1" Classes="studio-input" Text="{Binding GradientEndColorHex, Mode=TwoWay}" />
+                  </Grid>
+                  <ItemsControl ItemsSource="{Binding ColorSwatches}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="4" /></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="x:String">
+                        <Button Classes="swatch-btn" Background="{Binding}"
+                                Command="{Binding #TextPanelRoot.((vm:TextPanelViewModel)DataContext).PickGradientEndColorCommand}"
+                                CommandParameter="{Binding}" />
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+        </StackPanel>
+      </ScrollViewer>
+
+      <!-- 3. Footer -->
+      <Border Grid.Row="2"
+              Background="{StaticResource StudioBgHeaderBrush}"
+              BorderBrush="{StaticResource StudioBorderSubtleBrush}"
+              BorderThickness="0,1,0,0"
+              Padding="8,6">
+        <Grid ColumnDefinitions="*,Auto">
+          <TextBlock Text="Non-destructive GPU text"
+                     FontSize="10"
+                     Foreground="{StaticResource StudioTextMutedBrush}"
+                     VerticalAlignment="Center" />
+          <Button Grid.Column="1"
+                  Classes="studio-btn"
+                  Content="Reset Style"
+                  FontSize="10.5"
+                  Padding="8,2"
+                  Height="22"
+                  IsEnabled="{Binding CanEditSelectedText}"
+                  Command="{Binding ResetStyleCommand}"
+                  ToolTip.Tip="Reset typography and text effects on selected Text layer" />
+        </Grid>
+      </Border>
+    </Grid>
+  </Border>
+</UserControl>

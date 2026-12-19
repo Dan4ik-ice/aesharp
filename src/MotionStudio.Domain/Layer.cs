@@ -34,6 +34,7 @@ public sealed class Layer
 
     public string LabelColorHex { get; set; }
     public string? TextContent { get; private set; }
+    public TextStyle TextStyle { get; private set; }
     public CropRect Crop { get; private set; }
     public CropAspectPreset CropAspectPreset { get; private set; }
     public IReadOnlyDictionary<AnimatedPropertyType, AnimatedProperty> AnimatedProperties => _animatedProperties;
@@ -57,7 +58,8 @@ public sealed class Layer
         Guid? mediaAssetId = null,
         IEnumerable<EffectInstance>? effects = null,
         CropRect? crop = null,
-        CropAspectPreset cropAspectPreset = CropAspectPreset.Original)
+        CropAspectPreset cropAspectPreset = CropAspectPreset.Original,
+        TextStyle? textStyle = null)
     {
         if (layerId == Guid.Empty)
         {
@@ -82,6 +84,7 @@ public sealed class Layer
         TextContent = layerType == LayerType.Text
             ? textContent ?? Name
             : textContent;
+        TextStyle = (textStyle ?? TextStyle.Default).Validate();
         Crop = (crop ?? CropRect.Full).Validate();
         CropAspectPreset = cropAspectPreset;
 
@@ -191,6 +194,12 @@ public sealed class Layer
     public void SetTextContent(string text)
         => TextContent = text ?? string.Empty;
 
+    public void SetTextStyle(TextStyle textStyle)
+    {
+        ArgumentNullException.ThrowIfNull(textStyle);
+        TextStyle = textStyle.Validate();
+    }
+
     public void SetOpacity(double opacity)
         => Opacity = DomainValidation.ValidateOpacity(opacity);
 
@@ -235,7 +244,8 @@ public sealed class Layer
             MediaAssetId,
             _effects.Select(e => e.Clone(newId: true)),
             Crop with { },
-            CropAspectPreset);
+            CropAspectPreset,
+            TextStyle with { });
 
     public static string GetDefaultLabelColor(LayerType layerType) => layerType switch
     {
@@ -245,6 +255,7 @@ public sealed class Layer
         LayerType.Image => "#14B8A6",
         LayerType.Solid => "#64748B",
         LayerType.Audio => "#A855F7",
+        LayerType.Effect => "#8B6CE8",
         _ => "#3D8BFF"
     };
 }

@@ -49,7 +49,8 @@ public sealed class SqliteMediaMetadataStore : IMediaMetadataStore
         _connectionString = new SqliteConnectionStringBuilder
         {
             DataSource = path,
-            Mode = SqliteOpenMode.ReadWriteCreate
+            Mode = SqliteOpenMode.ReadWriteCreate,
+            Pooling = false
         }.ToString();
     }
 

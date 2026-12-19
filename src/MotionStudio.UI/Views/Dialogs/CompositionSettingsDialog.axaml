@@ -1,13 +1,14 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:Class="MotionStudio.UI.Views.Dialogs.CompositionSettingsDialog"
-        Title="Composition Settings"
+        Title="MotCut — Composition Settings"
         Width="420"
         Height="360"
         CanResize="False"
         WindowStartupLocation="CenterOwner"
-        Background="{StaticResource StudioBgPanelBrush}">
-  <Grid RowDefinitions="Auto,*,Auto" Margin="18">
+        Background="{StaticResource StudioBgDeepBrush}">
+  <Border Classes="liquid-glass" CornerRadius="16" Margin="10" Padding="18">
+    <Grid RowDefinitions="Auto,*,Auto">
     <StackPanel Spacing="2" Margin="0,0,0,14">
       <TextBlock x:Name="DialogHeading"
                  Text="Composition Settings"
@@ -71,5 +72,6 @@
               Width="84"
               Click="OnConfirmClick" />
     </StackPanel>
-  </Grid>
+    </Grid>
+  </Border>
 </Window>

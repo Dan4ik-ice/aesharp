@@ -56,7 +56,7 @@ public sealed class EffectsEngineTests : IDisposable
     {
         var registry = new EffectRegistry();
         var all = registry.GetAll();
-        Assert.Equal(8, all.Count);
+        Assert.Equal(16, all.Count);
 
         Assert.NotNull(registry.FindByTypeId(BuiltInEffectTypes.GaussianBlur));
         Assert.NotNull(registry.FindByTypeId(BuiltInEffectTypes.Glow));
@@ -77,7 +77,7 @@ public sealed class EffectsEngineTests : IDisposable
             [new EffectParameterDefinition("levels", "Levels", EffectParameterKind.Float, 6.0, 2.0, 32.0, 1.0)]);
 
         registry.Register(customDef);
-        Assert.Equal(9, registry.GetAll().Count);
+        Assert.Equal(17, registry.GetAll().Count);
 
         var instance = registry.CreateInstance("custom_posterize");
         Assert.NotNull(instance);
@@ -209,14 +209,9 @@ public sealed class EffectsEngineTests : IDisposable
         var solid = session.AddLayer(LayerType.Solid, "Red Card", Transform.CreateDefault(1920, 1080), labelColorHex: "#CC2020");
         session.SelectLayer(solid.LayerId);
 
-        // Apply Color Correction (Brightness +80) then Invert via EffectsPanel / Session
-        effectsPanel.SearchQuery = "Color Correction";
-        effectsPanel.SelectEffectCommand.Execute(effectsPanel.Categories[0].Effects[0]);
-        effectsPanel.ApplyEffectCommand.Execute(null);
-
-        effectsPanel.SearchQuery = "Invert";
-        effectsPanel.SelectEffectCommand.Execute(effectsPanel.Categories[0].Effects[0]);
-        effectsPanel.ApplyEffectCommand.Execute(null);
+        // Apply Color Correction (Brightness +80) then Invert directly onto the Solid layer (backward-compatible per-layer chain)
+        Assert.NotNull(session.AddEffect(solid.LayerId, BuiltInEffectTypes.ColorCorrection));
+        Assert.NotNull(session.AddEffect(solid.LayerId, BuiltInEffectTypes.Invert));
 
         Assert.Equal(2, solid.Effects.Count);
         Assert.Equal(2, properties.AppliedEffects.Count);

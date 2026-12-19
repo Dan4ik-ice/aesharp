@@ -323,5 +323,283 @@ float4 PsFinalEffectPresent(PsInput input) : SV_TARGET
     }
     return float4(0.0f, 0.0f, straight.b * a, a);
 }
+
+float Hash21(float2 p)
+{
+    p = frac(p * float2(123.34f, 456.21f));
+    p += dot(p, p + 45.32f);
+    return frac(p.x * p.y);
+}
+
+float2 MirrorUv(float2 uv)
+{
+    float2 t = abs(fmod(uv, 2.0f));
+    return saturate(float2(
+        (t.x > 1.0f) ? (2.0f - t.x) : t.x,
+        (t.y > 1.0f) ? (2.0f - t.y) : t.y));
+}
+
+// 7. Stylize & Distortion Effects:
+//    SubMode 0 = Chromatic Aberration (RGB Split)
+//    SubMode 1 = Glitch / Digital Distortion
+//    SubMode 2 = Pixelate / Mosaic
+//    SubMode 3 = Camera Shake (UV Wiggle with mirrored edges)
+float4 PsStylizeDistortEffect(PsInput input) : SV_TARGET
+{
+    if (SubMode < 0.5f)
+    {
+        // Chromatic Aberration (RGB Split)
+        float intensityPx = max(0.0f, Param0.x);
+        float redScale = Param0.y;
+        float blueScale = Param0.z;
+        float2 axisUv = Direction * TexelSize * intensityPx;
+
+        float4 sR = InputTex0.Sample(LinearSampler, saturate(input.Uv + axisUv * redScale));
+        float4 sG = InputTex0.Sample(LinearSampler, input.Uv);
+        float4 sB = InputTex0.Sample(LinearSampler, saturate(input.Uv + axisUv * blueScale));
+
+        float3 rgbR = SafeUnpremultiply(sR);
+        float3 rgbG = SafeUnpremultiply(sG);
+        float3 rgbB = SafeUnpremultiply(sB);
+
+        float outA = saturate(max(sG.a, max(sR.a, sB.a)));
+        if (outA <= 0.0001f)
+        {
+            return float4(0.0f, 0.0f, 0.0f, 0.0f);
+        }
+
+        float3 outRgb = float3(rgbR.r * sR.a, rgbG.g * sG.a, rgbB.b * sB.a);
+        outA = max(outA, max(outRgb.r, max(outRgb.g, outRgb.b)));
+        return float4(saturate(outRgb), saturate(outA));
+    }
+    else if (SubMode < 1.5f)
+    {
+        // Glitch / Digital Distortion
+        float intensity = saturate(Param0.x);
+        float blockPx = max(4.0f, Param0.y);
+        float rgbShiftPx = max(0.0f, Param0.z);
+        float scanStrength = saturate(Param0.w);
+        float seed = Param1.x;
+
+        float2 pxCoord = input.Uv / max(TexelSize, float2(1e-5f, 1e-5f));
+        float rowIndex = floor(pxCoord.y / blockPx);
+        float colIndex = floor(pxCoord.x / (blockPx * 2.0f));
+
+        float rowRand = Hash21(float2(rowIndex, floor(seed * 4.0f) + 1.7f));
+        float blockRand = Hash21(float2(colIndex + rowIndex * 13.0f, floor(seed * 6.0f) + 5.3f));
+
+        // Displace slices that cross the intensity threshold
+        float trigger = step(1.0f - (intensity * 0.72f), rowRand);
+        float blockTrigger = step(1.0f - (intensity * 0.45f), blockRand);
+        float displaceX = ((rowRand - 0.5f) * 2.0f * trigger + (blockRand - 0.5f) * blockTrigger) * intensity * 0.14f;
+
+        float2 glitchUv = float2(MirrorUv(float2(input.Uv.x + displaceX, input.Uv.y)).x, input.Uv.y);
+        float shiftUv = rgbShiftPx * TexelSize.x * (0.35f + 0.65f * max(trigger, intensity));
+
+        float4 sR = InputTex0.Sample(LinearSampler, saturate(glitchUv + float2(shiftUv, 0.0f)));
+        float4 sG = InputTex0.Sample(LinearSampler, glitchUv);
+        float4 sB = InputTex0.Sample(LinearSampler, saturate(glitchUv - float2(shiftUv, 0.0f)));
+
+        float outA = saturate(max(sG.a, max(sR.a, sB.a)));
+        if (outA <= 0.0001f)
+        {
+            return float4(0.0f, 0.0f, 0.0f, 0.0f);
+        }
+
+        float3 outRgb = float3(sR.r, sG.g, sB.b);
+
+        // Scanline interference
+        if (scanStrength > 0.001f)
+        {
+            float scanWave = 0.5f + 0.5f * sin(pxCoord.y * 3.14159265f);
+            outRgb *= (1.0f - scanStrength * 0.45f * scanWave);
+        }
+
+        return float4(saturate(outRgb), outA);
+    }
+    else if (SubMode < 2.5f)
+    {
+        // Pixelate / Mosaic
+        float blockPx = max(1.0f, Param0.x);
+        float2 cellUv = max(TexelSize * blockPx, float2(1e-5f, 1e-5f));
+        float2 snappedUv = saturate((floor(input.Uv / cellUv) + 0.5f) * cellUv);
+        return InputTex0.Sample(LinearSampler, snappedUv);
+    }
+    else
+    {
+        // Camera Shake (UV Wiggle with mirrored edges to prevent black tearing)
+        float ampXPx = max(0.0f, Param0.x);
+        float ampYPx = max(0.0f, Param0.y);
+        float freq = max(0.0f, Param0.z);
+        float rotAmpRad = Param0.w;
+        float t = Param1.x;
+
+        float phase = t * max(0.5f, freq * 0.65f);
+        float wX = sin(phase * 1.0f + 0.7f) * 0.55f + sin(phase * 2.37f + 1.9f) * 0.30f + cos(phase * 4.13f + 0.4f) * 0.15f;
+        float wY = cos(phase * 1.13f + 1.2f) * 0.55f + sin(phase * 2.71f + 0.5f) * 0.30f + sin(phase * 3.89f + 2.4f) * 0.15f;
+        float wR = sin(phase * 0.89f + 2.1f) * 0.65f + cos(phase * 2.19f + 0.8f) * 0.35f;
+
+        float2 offsetUv = float2(wX * ampXPx * TexelSize.x, wY * ampYPx * TexelSize.y);
+        float angle = wR * rotAmpRad;
+        float cosA = cos(angle);
+        float sinA = sin(angle);
+
+        // Rotate around viewport center preserving pixel aspect ratio
+        float aspect = (TexelSize.y > 1e-6f) ? (TexelSize.x / TexelSize.y) : 1.0f;
+        float2 centered = input.Uv - 0.5f;
+        centered.y *= aspect;
+        float2 rotated = float2(
+            centered.x * cosA - centered.y * sinA,
+            centered.x * sinA + centered.y * cosA);
+        rotated.y /= max(1e-5f, aspect);
+
+        float2 shakenUv = MirrorUv(rotated + 0.5f + offsetUv);
+        return InputTex0.Sample(LinearSampler, shakenUv);
+    }
+}
+
+// 8. Motion Blur & Retro Effects:
+//    SubMode 0 = Directional (Motion) Blur
+//    SubMode 1 = Radial / Zoom Blur
+//    SubMode 2 = VHS / Retro CRT
+//    SubMode 3 = Film Grain
+float4 PsMotionRetroEffect(PsInput input) : SV_TARGET
+{
+    if (SubMode < 0.5f)
+    {
+        // Directional (Motion) Blur
+        float strengthPx = max(0.0f, Param0.x);
+        if (strengthPx <= 0.05f)
+        {
+            return InputTex0.Sample(LinearSampler, input.Uv);
+        }
+
+        const int halfTaps = 8;
+        float stepPx = max(0.5f, strengthPx / (float)halfTaps);
+        float2 stepUv = Direction * TexelSize * stepPx;
+
+        float4 accum = float4(0.0f, 0.0f, 0.0f, 0.0f);
+        float weightSum = 0.0f;
+
+        [unroll]
+        for (int i = -8; i <= 8; ++i)
+        {
+            float norm = abs((float)i) / (float)halfTaps;
+            float w = 1.0f - (0.55f * norm);
+            float2 sampleUv = input.Uv + stepUv * (float)i;
+            float4 s = (sampleUv.x < 0.0f || sampleUv.x > 1.0f || sampleUv.y < 0.0f || sampleUv.y > 1.0f)
+                ? float4(0.0f, 0.0f, 0.0f, 0.0f)
+                : InputTex0.SampleLevel(LinearSampler, sampleUv, 0.0f);
+            accum += s * w;
+            weightSum += w;
+        }
+
+        return (weightSum > 0.0001f) ? (accum / weightSum) : float4(0.0f, 0.0f, 0.0f, 0.0f);
+    }
+    else if (SubMode < 1.5f)
+    {
+        // Radial / Zoom Blur
+        float strength = saturate(Param0.x);
+        if (strength <= 0.001f)
+        {
+            return InputTex0.Sample(LinearSampler, input.Uv);
+        }
+
+        float2 center = float2(saturate(Param0.y), saturate(Param0.z));
+        float2 toCenter = center - input.Uv;
+        float2 delta = toCenter * (strength * 0.35f);
+
+        float4 accum = float4(0.0f, 0.0f, 0.0f, 0.0f);
+        float weightSum = 0.0f;
+
+        [unroll]
+        for (int i = 0; i < 16; ++i)
+        {
+            float fracT = (float)i / 15.0f;
+            float w = 1.0f - (fracT * 0.45f);
+            float2 sampleUv = saturate(input.Uv + delta * fracT);
+            accum += InputTex0.SampleLevel(LinearSampler, sampleUv, 0.0f) * w;
+            weightSum += w;
+        }
+
+        return (weightSum > 0.0001f) ? (accum / weightSum) : float4(0.0f, 0.0f, 0.0f, 0.0f);
+    }
+    else if (SubMode < 2.5f)
+    {
+        // VHS / Retro CRT
+        float scanlines = saturate(Param0.x);
+        float noiseAmt = saturate(Param0.y);
+        float colorBleed = saturate(Param0.z);
+        float jitter = saturate(Param0.w);
+        float seed = Param1.x;
+
+        float2 pxCoord = input.Uv / max(TexelSize, float2(1e-5f, 1e-5f));
+
+        // Tracking wave + periodic horizontal VHS tear band
+        float bandPos = frac(seed * 0.07f);
+        float bandMask = smoothstep(0.09f, 0.0f, abs(input.Uv.y - bandPos));
+        float lineNoise = (Hash21(float2(floor(pxCoord.y * 0.5f), floor(seed * 15.0f))) - 0.5f) * 2.0f;
+        float trackOffset = (sin(input.Uv.y * 28.0f + seed * 3.0f) * 0.0035f + lineNoise * bandMask * 0.03f) * jitter;
+
+        float2 vhsUv = float2(MirrorUv(float2(input.Uv.x + trackOffset, input.Uv.y)).x, input.Uv.y);
+
+        // Chroma color bleed (horizontal smear on R & B channels)
+        float bleedUv = colorBleed * 10.0f * TexelSize.x;
+        float4 sC = InputTex0.Sample(LinearSampler, vhsUv);
+        float4 sR = InputTex0.Sample(LinearSampler, saturate(vhsUv + float2(bleedUv, 0.0f)));
+        float4 sB = InputTex0.Sample(LinearSampler, saturate(vhsUv - float2(bleedUv, 0.0f)));
+
+        float outA = saturate(max(sC.a, max(sR.a, sB.a)));
+        if (outA <= 0.0001f)
+        {
+            return float4(0.0f, 0.0f, 0.0f, 0.0f);
+        }
+
+        float3 rgb = float3(
+            lerp(SafeUnpremultiply(sC).r, SafeUnpremultiply(sR).r, colorBleed * 0.85f),
+            SafeUnpremultiply(sC).g,
+            lerp(SafeUnpremultiply(sC).b, SafeUnpremultiply(sB).b, colorBleed * 0.85f));
+
+        // Subtle warm analog tape tone + scanlines
+        float scan = 0.5f + 0.5f * sin(pxCoord.y * 3.14159265f);
+        rgb *= (1.0f - scanlines * 0.42f * scan);
+
+        // Tape static grain
+        if (noiseAmt > 0.001f)
+        {
+            float grain = (Hash21(floor(pxCoord * 0.5f) + float2(seed * 37.0f, seed * 19.0f)) - 0.5f) * 2.0f;
+            rgb += grain * noiseAmt * 0.24f;
+        }
+
+        // Subtle bright tracking line highlight
+        rgb += bandMask * jitter * 0.08f;
+        return float4(saturate(rgb) * outA, outA);
+    }
+    else
+    {
+        // Film Grain
+        float amount = saturate(Param0.x);
+        float grainSize = max(0.5f, Param0.y);
+        float seed = Param1.x;
+
+        float4 src = InputTex0.Sample(LinearSampler, input.Uv);
+        float a = saturate(src.a);
+        if (a <= 0.0001f || amount <= 0.001f)
+        {
+            return src;
+        }
+
+        float3 rgb = SafeUnpremultiply(src);
+        float2 pxCoord = input.Uv / max(TexelSize, float2(1e-5f, 1e-5f));
+        float2 cell = floor(pxCoord / grainSize);
+
+        float n = (Hash21(cell + float2(seed * 17.31f, seed * 53.17f)) - 0.5f) * 2.0f;
+        float luma = dot(rgb, float3(0.2126f, 0.7152f, 0.0722f));
+        // Photographic midtone weighting
+        float response = 0.45f + 0.55f * (1.0f - abs(luma * 2.0f - 1.0f));
+        rgb = saturate(rgb + n * amount * 0.34f * response);
+        return float4(rgb * a, a);
+    }
+}
 """;
 }

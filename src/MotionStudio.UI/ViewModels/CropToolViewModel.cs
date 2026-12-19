@@ -24,6 +24,7 @@ public sealed partial class CropToolViewModel : ObservableObject
     private readonly IProjectSessionService _session;
     private readonly IStudioStatusService _statusService;
     private bool _isSyncing;
+    private bool _isToolsTabOpen;
     private Guid? _activeLayerId;
 
     [ObservableProperty]
@@ -151,6 +152,7 @@ public sealed partial class CropToolViewModel : ObservableObject
 
     public void OnToolsTabActivated(bool isActive)
     {
+        _isToolsTabOpen = isActive;
         if (isActive && CanEditCrop)
         {
             SyncFromSelectedLayer(resetOverlayIfLayerChanged: false);
@@ -330,101 +332,194 @@ public sealed partial class CropToolViewModel : ObservableObject
             SelectedPreset = CropAspectPreset.Free;
         }
 
+        var lockedAspect = CropRect.GetTargetAspectRatio(SelectedPreset);
+        if (!lockedAspect.HasValue)
+        {
+            // Free mode: move the dragged edge(s) independently while keeping opposite edges from crossing.
+            switch (handle)
+            {
+                case CropHandleKind.Left:
+                    l = Math.Clamp(startCrop.Left + deltaNormX, 0.0, startCrop.Right - minSpan);
+                    break;
+                case CropHandleKind.Right:
+                    r = Math.Clamp(startCrop.Right + deltaNormX, startCrop.Left + minSpan, 1.0);
+                    break;
+                case CropHandleKind.Top:
+                    t = Math.Clamp(startCrop.Top + deltaNormY, 0.0, startCrop.Bottom - minSpan);
+                    break;
+                case CropHandleKind.Bottom:
+                    b = Math.Clamp(startCrop.Bottom + deltaNormY, startCrop.Top + minSpan, 1.0);
+                    break;
+                case CropHandleKind.TopLeft:
+                    l = Math.Clamp(startCrop.Left + deltaNormX, 0.0, startCrop.Right - minSpan);
+                    t = Math.Clamp(startCrop.Top + deltaNormY, 0.0, startCrop.Bottom - minSpan);
+                    break;
+                case CropHandleKind.TopRight:
+                    r = Math.Clamp(startCrop.Right + deltaNormX, startCrop.Left + minSpan, 1.0);
+                    t = Math.Clamp(startCrop.Top + deltaNormY, 0.0, startCrop.Bottom - minSpan);
+                    break;
+                case CropHandleKind.BottomLeft:
+                    l = Math.Clamp(startCrop.Left + deltaNormX, 0.0, startCrop.Right - minSpan);
+                    b = Math.Clamp(startCrop.Bottom + deltaNormY, startCrop.Top + minSpan, 1.0);
+                    break;
+                case CropHandleKind.BottomRight:
+                    r = Math.Clamp(startCrop.Right + deltaNormX, startCrop.Left + minSpan, 1.0);
+                    b = Math.Clamp(startCrop.Bottom + deltaNormY, startCrop.Top + minSpan, 1.0);
+                    break;
+            }
+
+            DraftCrop = new CropRect(l, t, r, b).Validate();
+            return;
+        }
+
+        // Fixed Aspect Ratio preset mode:
+        // Normalized ratio: (normW / normH) = lockedAspect / srcAspect
+        var (srcW, srcH) = GetSelectedLayerSourceDimensions();
+        var srcAspect = srcW / Math.Max(1.0, srcH);
+        var normAspect = Math.Max(0.01, lockedAspect.Value / Math.Max(0.01, srcAspect));
+
+        var minW = Math.Max(minSpan, minSpan * normAspect);
+        var minH = Math.Max(minSpan, minSpan / normAspect);
+        var maxGlobalW = Math.Min(1.0, 1.0 * normAspect);
+        var maxGlobalH = Math.Min(1.0, 1.0 / normAspect);
+
         switch (handle)
         {
             case CropHandleKind.Left:
-                l = Math.Clamp(l + deltaNormX, 0.0, r - minSpan);
-                break;
             case CropHandleKind.Right:
-                r = Math.Clamp(r + deltaNormX, l + minSpan, 1.0);
-                break;
-            case CropHandleKind.Top:
-                t = Math.Clamp(t + deltaNormY, 0.0, b - minSpan);
-                break;
-            case CropHandleKind.Bottom:
-                b = Math.Clamp(b + deltaNormY, t + minSpan, 1.0);
-                break;
-            case CropHandleKind.TopLeft:
-                l = Math.Clamp(l + deltaNormX, 0.0, r - minSpan);
-                t = Math.Clamp(t + deltaNormY, 0.0, b - minSpan);
-                break;
-            case CropHandleKind.TopRight:
-                r = Math.Clamp(r + deltaNormX, l + minSpan, 1.0);
-                t = Math.Clamp(t + deltaNormY, 0.0, b - minSpan);
-                break;
-            case CropHandleKind.BottomLeft:
-                l = Math.Clamp(l + deltaNormX, 0.0, r - minSpan);
-                b = Math.Clamp(b + deltaNormY, t + minSpan, 1.0);
-                break;
-            case CropHandleKind.BottomRight:
-                r = Math.Clamp(r + deltaNormX, l + minSpan, 1.0);
-                b = Math.Clamp(b + deltaNormY, t + minSpan, 1.0);
-                break;
-        }
-
-        // Enforce locked aspect ratio if a fixed ratio preset is selected
-        var lockedAspect = CropRect.GetTargetAspectRatio(SelectedPreset);
-        if (lockedAspect.HasValue)
-        {
-            var (srcW, srcH) = GetSelectedLayerSourceDimensions();
-            var srcAspect = srcW / Math.Max(1.0, srcH);
-            // Normalized ratio: (normW / normH) = lockedAspect / srcAspect
-            var normAspect = lockedAspect.Value / Math.Max(0.01, srcAspect);
-
-            var adjustHeightFromWidth = handle is CropHandleKind.Left or CropHandleKind.Right or
-                                        CropHandleKind.TopLeft or CropHandleKind.TopRight or
-                                        CropHandleKind.BottomLeft or CropHandleKind.BottomRight;
-
-            if (adjustHeightFromWidth)
             {
-                var targetH = (r - l) / normAspect;
-                if (handle is CropHandleKind.TopLeft or CropHandleKind.TopRight)
+                var desiredW = handle == CropHandleKind.Left
+                    ? startCrop.Right - (startCrop.Left + deltaNormX)
+                    : (startCrop.Right + deltaNormX) - startCrop.Left;
+
+                var maxHorizW = handle == CropHandleKind.Left ? startCrop.Right : (1.0 - startCrop.Left);
+                var maxW = Math.Max(minW, Math.Min(maxHorizW, maxGlobalW));
+                var w = Math.Clamp(desiredW, minW, maxW);
+                var h = w / normAspect;
+
+                if (handle == CropHandleKind.Left)
                 {
-                    var nextT = b - targetH;
-                    if (nextT < 0.0)
-                    {
-                        nextT = 0.0;
-                        var maxW = (b - nextT) * normAspect;
-                        if (handle == CropHandleKind.TopLeft) l = Math.Max(0.0, r - maxW);
-                        else r = Math.Min(1.0, l + maxW);
-                    }
-                    t = nextT;
-                }
-                else if (handle is CropHandleKind.BottomLeft or CropHandleKind.BottomRight)
-                {
-                    var nextB = t + targetH;
-                    if (nextB > 1.0)
-                    {
-                        nextB = 1.0;
-                        var maxW = (nextB - t) * normAspect;
-                        if (handle == CropHandleKind.BottomLeft) l = Math.Max(0.0, r - maxW);
-                        else r = Math.Min(1.0, l + maxW);
-                    }
-                    b = nextB;
+                    l = Math.Max(0.0, startCrop.Right - w);
+                    r = startCrop.Right;
                 }
                 else
                 {
-                    // Side edge drag: expand/shrink symmetrically around vertical center
-                    var midY = (t + b) * 0.5;
-                    var halfH = Math.Min(targetH * 0.5, Math.Min(midY, 1.0 - midY));
-                    var actualW = (halfH * 2.0) * normAspect;
-                    if (handle == CropHandleKind.Left) l = Math.Max(0.0, r - actualW);
-                    else r = Math.Min(1.0, l + actualW);
-                    t = Math.Clamp(midY - halfH, 0.0, 1.0 - minSpan);
-                    b = Math.Clamp(midY + halfH, t + minSpan, 1.0);
+                    l = startCrop.Left;
+                    r = Math.Min(1.0, startCrop.Left + w);
                 }
+
+                // Adjust vertical edges proportionally around center, shifting cleanly within [0..1] if touching a border.
+                var midY = (startCrop.Top + startCrop.Bottom) * 0.5;
+                var nextT = midY - (h * 0.5);
+                var nextB = midY + (h * 0.5);
+                if (nextT < 0.0)
+                {
+                    nextT = 0.0;
+                    nextB = Math.Min(1.0, h);
+                }
+                else if (nextB > 1.0)
+                {
+                    nextB = 1.0;
+                    nextT = Math.Max(0.0, 1.0 - h);
+                }
+
+                t = nextT;
+                b = nextB;
+                break;
             }
-            else
+
+            case CropHandleKind.Top:
+            case CropHandleKind.Bottom:
             {
-                // Top or bottom edge drag: adjust width symmetrically around horizontal center
-                var targetW = (b - t) * normAspect;
-                var midX = (l + r) * 0.5;
-                var halfW = Math.Min(targetW * 0.5, Math.Min(midX, 1.0 - midX));
-                var actualH = (halfW * 2.0) / normAspect;
-                if (handle == CropHandleKind.Top) t = Math.Max(0.0, b - actualH);
-                else b = Math.Min(1.0, t + actualH);
-                l = Math.Clamp(midX - halfW, 0.0, 1.0 - minSpan);
-                r = Math.Clamp(midX + halfW, l + minSpan, 1.0);
+                var desiredH = handle == CropHandleKind.Top
+                    ? startCrop.Bottom - (startCrop.Top + deltaNormY)
+                    : (startCrop.Bottom + deltaNormY) - startCrop.Top;
+
+                var maxVertH = handle == CropHandleKind.Top ? startCrop.Bottom : (1.0 - startCrop.Top);
+                var maxH = Math.Max(minH, Math.Min(maxVertH, maxGlobalH));
+                var h = Math.Clamp(desiredH, minH, maxH);
+                var w = h * normAspect;
+
+                if (handle == CropHandleKind.Top)
+                {
+                    t = Math.Max(0.0, startCrop.Bottom - h);
+                    b = startCrop.Bottom;
+                }
+                else
+                {
+                    t = startCrop.Top;
+                    b = Math.Min(1.0, startCrop.Top + h);
+                }
+
+                // Adjust horizontal edges proportionally around center, shifting cleanly within [0..1] if touching a border.
+                var midX = (startCrop.Left + startCrop.Right) * 0.5;
+                var nextL = midX - (w * 0.5);
+                var nextR = midX + (w * 0.5);
+                if (nextL < 0.0)
+                {
+                    nextL = 0.0;
+                    nextR = Math.Min(1.0, w);
+                }
+                else if (nextR > 1.0)
+                {
+                    nextR = 1.0;
+                    nextL = Math.Max(0.0, 1.0 - w);
+                }
+
+                l = nextL;
+                r = nextR;
+                break;
+            }
+
+            case CropHandleKind.TopLeft:
+            case CropHandleKind.TopRight:
+            case CropHandleKind.BottomLeft:
+            case CropHandleKind.BottomRight:
+            {
+                var isLeft = handle is CropHandleKind.TopLeft or CropHandleKind.BottomLeft;
+                var isTop = handle is CropHandleKind.TopLeft or CropHandleKind.TopRight;
+
+                var candWFromX = isLeft
+                    ? startCrop.Right - (startCrop.Left + deltaNormX)
+                    : (startCrop.Right + deltaNormX) - startCrop.Left;
+                var candHFromY = isTop
+                    ? startCrop.Bottom - (startCrop.Top + deltaNormY)
+                    : (startCrop.Bottom + deltaNormY) - startCrop.Top;
+
+                var desiredW = Math.Abs(deltaNormX) >= Math.Abs(deltaNormY) * normAspect
+                    ? candWFromX
+                    : candHFromY * normAspect;
+
+                var maxHorizW = isLeft ? startCrop.Right : (1.0 - startCrop.Left);
+                var maxVertH = isTop ? startCrop.Bottom : (1.0 - startCrop.Top);
+                var maxW = Math.Max(minW, Math.Min(maxHorizW, maxVertH * normAspect));
+
+                var w = Math.Clamp(desiredW, minW, maxW);
+                var h = w / normAspect;
+
+                if (isLeft)
+                {
+                    l = Math.Max(0.0, startCrop.Right - w);
+                    r = startCrop.Right;
+                }
+                else
+                {
+                    l = startCrop.Left;
+                    r = Math.Min(1.0, startCrop.Left + w);
+                }
+
+                if (isTop)
+                {
+                    t = Math.Max(0.0, startCrop.Bottom - h);
+                    b = startCrop.Bottom;
+                }
+                else
+                {
+                    t = startCrop.Top;
+                    b = Math.Min(1.0, startCrop.Top + h);
+                }
+
+                break;
             }
         }
 
@@ -435,9 +530,16 @@ public sealed partial class CropToolViewModel : ObservableObject
     {
         var layer = SelectedLayer;
         var layerChanged = _activeLayerId != layer?.LayerId;
-        _activeLayerId = layer?.LayerId;
+        if (resetOverlayIfLayerChanged || layer is null)
+        {
+            _activeLayerId = layer?.LayerId;
+        }
 
-        if (resetOverlayIfLayerChanged && layerChanged && !CanEditCrop)
+        if (!CanEditCrop)
+        {
+            IsCropModeActive = false;
+        }
+        else if (resetOverlayIfLayerChanged && layerChanged && !_isToolsTabOpen)
         {
             IsCropModeActive = false;
         }
@@ -493,6 +595,30 @@ public sealed partial class CropToolViewModel : ObservableObject
         {
             _isSyncing = false;
         }
+    }
+
+    [RelayCommand]
+    private void AddShapeLayer()
+    {
+        if (_session.ActiveComposition is null)
+        {
+            return;
+        }
+
+        var layer = _session.AddLayer(LayerType.Shape);
+        _statusService.SetStatus($"Added Shape layer: {layer.Name}");
+    }
+
+    [RelayCommand]
+    private void AddSolidLayer()
+    {
+        if (_session.ActiveComposition is null)
+        {
+            return;
+        }
+
+        var layer = _session.AddLayer(LayerType.Solid);
+        _statusService.SetStatus($"Added Solid layer: {layer.Name}");
     }
 
     private void NotifyPresetFlags()

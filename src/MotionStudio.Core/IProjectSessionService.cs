@@ -11,6 +11,20 @@ public sealed record OperationResult(bool IsSuccess, string? ErrorMessage = null
     public static OperationResult Fail(string errorMessage) => new(false, errorMessage);
 }
 
+public sealed record KeyframeTangentChange(
+    AnimatedPropertyType PropertyType,
+    Guid KeyframeId,
+    KeyframeInterpolation Interpolation,
+    BezierHandle InHandle,
+    BezierHandle OutHandle,
+    TangentMode TangentMode);
+
+public sealed record KeyframeTransformDelta(
+    AnimatedPropertyType PropertyType,
+    Guid KeyframeId,
+    long Frame,
+    double Value);
+
 public interface IProjectSessionService
 {
     Project CurrentProject { get; }
@@ -61,6 +75,16 @@ public interface IProjectSessionService
         string? labelColorHex = null,
         Guid? mediaAssetId = null,
         TimeSpan? duration = null);
+    Layer AddTextLayer(
+        string? text = null,
+        TextStyle? style = null,
+        TimeSpan? startTime = null,
+        string? name = null);
+    Layer? AddEffectLayer(
+        string effectTypeId,
+        TimeSpan? startTime = null,
+        TimeSpan? duration = null,
+        string? name = null);
     ProjectItem AddProjectAsset(string name, ProjectItemKind kind);
     ProjectItem? FindProjectItem(Guid projectItemId);
     bool CanDropProjectItem(ProjectItemKind kind);
@@ -76,6 +100,7 @@ public interface IProjectSessionService
     bool RemoveLayer(Guid layerId);
     void RenameLayer(Guid layerId, string newName);
     Layer? DuplicateLayer(Guid layerId);
+    Layer? SplitLayerAtTime(Guid layerId, TimeSpan splitTime);
     void SelectLayer(Guid? layerId);
     bool ReorderLayer(Guid layerId, int targetIndex);
     void SetLayerVisibility(Guid layerId, bool isVisible);
@@ -85,6 +110,17 @@ public interface IProjectSessionService
     void PreviewLayerTransform(Guid layerId, Transform previewTransform);
     void CommitLayerTransform(Guid layerId, Transform initialTransform, Transform finalTransform);
     void SetLayerText(Guid layerId, string text);
+    void UpdateLayerTextStyle(Guid layerId, TextStyle newStyle, string? description = null);
+    void UpdateLayerTiming(Guid layerId, TimeSpan newStartTime, TimeSpan newDuration);
+    void PreviewLayerTiming(Guid layerId, TimeSpan previewStartTime, TimeSpan previewDuration);
+    void CommitLayerTiming(Guid layerId, TimeSpan initialStartTime, TimeSpan initialDuration, TimeSpan finalStartTime, TimeSpan finalDuration);
+    void CommitLayerTimingAndReorder(
+        Guid layerId,
+        TimeSpan initialStartTime,
+        TimeSpan initialDuration,
+        TimeSpan finalStartTime,
+        TimeSpan finalDuration,
+        int targetIndex);
     void UpdateLayerCrop(Guid layerId, CropRect newCrop, CropAspectPreset? aspectPreset = null);
     void ResetLayerCrop(Guid layerId);
 
@@ -104,7 +140,27 @@ public interface IProjectSessionService
         Guid keyframeId,
         KeyframeInterpolation interpolation,
         BezierHandle? inHandle = null,
-        BezierHandle? outHandle = null);
+        BezierHandle? outHandle = null,
+        TangentMode? tangentMode = null);
+    void PreviewKeyframeTangents(Guid layerId, IReadOnlyList<KeyframeTangentChange> changes);
+    void CommitKeyframeTangents(
+        Guid layerId,
+        IReadOnlyList<KeyframeTangentChange> initialStates,
+        IReadOnlyList<KeyframeTangentChange> finalStates,
+        string description = "Edit Bezier Tangents");
+    void BatchUpdateKeyframeInterpolation(
+        Guid layerId,
+        IReadOnlyList<(AnimatedPropertyType PropertyType, Guid KeyframeId)> targets,
+        KeyframeInterpolation interpolation,
+        BezierHandle? inHandle = null,
+        BezierHandle? outHandle = null,
+        TangentMode? tangentMode = null);
+    void PreviewBatchMoveKeyframes(Guid layerId, IReadOnlyList<KeyframeTransformDelta> targets);
+    void CommitBatchMoveKeyframes(
+        Guid layerId,
+        IReadOnlyList<KeyframeTransformDelta> initialStates,
+        IReadOnlyList<KeyframeTransformDelta> finalStates);
+    int BatchRemoveKeyframes(Guid layerId, IReadOnlyList<(AnimatedPropertyType PropertyType, Guid KeyframeId)> targets);
     void CopyKeyframes(IEnumerable<(AnimatedPropertyType PropertyType, Keyframe Keyframe)> keyframes);
     IReadOnlyList<Keyframe> PasteKeyframes(Guid targetLayerId, long targetFrame);
 

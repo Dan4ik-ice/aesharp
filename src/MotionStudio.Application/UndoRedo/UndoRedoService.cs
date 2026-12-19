@@ -4,16 +4,23 @@ namespace MotionStudio.Application.UndoRedo;
 
 public sealed class UndoRedoService : IUndoRedoService
 {
+    public const int DefaultMaxHistoryDepth = 300;
     private static readonly TimeSpan MergeWindow = TimeSpan.FromMilliseconds(600);
 
-    private readonly Stack<IUndoableCommand> _undoStack = new();
+    private readonly LinkedList<IUndoableCommand> _undoHistory = new();
     private readonly Stack<IUndoableCommand> _redoStack = new();
+    private readonly int _maxHistoryDepth;
 
-    public bool CanUndo => _undoStack.Count > 0;
+    public UndoRedoService(int maxHistoryDepth = DefaultMaxHistoryDepth)
+    {
+        _maxHistoryDepth = Math.Max(16, maxHistoryDepth);
+    }
+
+    public bool CanUndo => _undoHistory.Count > 0;
     public bool CanRedo => _redoStack.Count > 0;
-    public int UndoCount => _undoStack.Count;
+    public int UndoCount => _undoHistory.Count;
     public int RedoCount => _redoStack.Count;
-    public string? NextUndoDescription => _undoStack.Count > 0 ? _undoStack.Peek().Description : null;
+    public string? NextUndoDescription => _undoHistory.Last?.Value.Description;
     public string? NextRedoDescription => _redoStack.Count > 0 ? _redoStack.Peek().Description : null;
 
     public event EventHandler? HistoryChanged;
@@ -26,8 +33,7 @@ public sealed class UndoRedoService : IUndoRedoService
         _redoStack.Clear();
 
         if (command is IMergeableUndoableCommand incoming &&
-            _undoStack.Count > 0 &&
-            _undoStack.Peek() is IMergeableUndoableCommand top &&
+            _undoHistory.Last?.Value is IMergeableUndoableCommand top &&
             string.Equals(top.MergeKey, incoming.MergeKey, StringComparison.Ordinal) &&
             (incoming.TimestampUtc - top.TimestampUtc) <= MergeWindow &&
             top.TryMerge(incoming))
@@ -36,18 +42,19 @@ public sealed class UndoRedoService : IUndoRedoService
             return;
         }
 
-        _undoStack.Push(command);
+        PushUndoBounded(command);
         HistoryChanged?.Invoke(this, EventArgs.Empty);
     }
 
     public bool Undo()
     {
-        if (_undoStack.Count == 0)
+        if (_undoHistory.Last is null)
         {
             return false;
         }
 
-        var command = _undoStack.Pop();
+        var command = _undoHistory.Last.Value;
+        _undoHistory.RemoveLast();
         command.Undo();
         _redoStack.Push(command);
         HistoryChanged?.Invoke(this, EventArgs.Empty);
@@ -63,20 +70,29 @@ public sealed class UndoRedoService : IUndoRedoService
 
         var command = _redoStack.Pop();
         command.Execute();
-        _undoStack.Push(command);
+        PushUndoBounded(command);
         HistoryChanged?.Invoke(this, EventArgs.Empty);
         return true;
     }
 
     public void Clear()
     {
-        if (_undoStack.Count == 0 && _redoStack.Count == 0)
+        if (_undoHistory.Count == 0 && _redoStack.Count == 0)
         {
             return;
         }
 
-        _undoStack.Clear();
+        _undoHistory.Clear();
         _redoStack.Clear();
         HistoryChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void PushUndoBounded(IUndoableCommand command)
+    {
+        _undoHistory.AddLast(command);
+        while (_undoHistory.Count > _maxHistoryDepth)
+        {
+            _undoHistory.RemoveFirst();
+        }
     }
 }

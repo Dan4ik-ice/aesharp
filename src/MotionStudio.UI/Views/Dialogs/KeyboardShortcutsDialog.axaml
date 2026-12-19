@@ -1,13 +1,14 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:Class="MotionStudio.UI.Views.Dialogs.KeyboardShortcutsDialog"
-        Title="Keyboard Shortcuts — Motion Studio"
-        Width="520"
-        Height="440"
+        Title="Keyboard Shortcuts — MotCut"
+        Width="540"
+        Height="470"
         CanResize="False"
         WindowStartupLocation="CenterOwner"
-        Background="{StaticResource StudioBgPanelBrush}">
-  <Grid RowDefinitions="Auto,*,Auto" Margin="18">
+        Background="{StaticResource StudioBgDeepBrush}">
+  <Border Classes="liquid-glass" CornerRadius="16" Margin="10" Padding="18">
+    <Grid RowDefinitions="Auto,*,Auto">
     <StackPanel Spacing="2" Margin="0,0,0,12">
       <TextBlock Text="Keyboard Shortcuts"
                  FontSize="15"
@@ -23,12 +24,13 @@
         <!-- Project & File -->
         <StackPanel Spacing="4">
           <TextBlock Text="PROJECT &amp; EDIT" Classes="section-heading" Margin="0,0,0,2" />
-          <Border Background="{StaticResource StudioBgHeaderBrush}" BorderBrush="{StaticResource StudioBorderSubtleBrush}" BorderThickness="1" CornerRadius="4" Padding="10,6">
+          <Border Background="#0BFFFFFF" BorderBrush="#16FFFFFF" BorderThickness="1" CornerRadius="12" Padding="12,8">
             <StackPanel Spacing="6">
               <Grid ColumnDefinitions="*,Auto"><TextBlock Text="New Project" FontSize="11.5" /><TextBlock Grid.Column="1" Text="Ctrl + N" Classes="tabular-readout" FontSize="11" Foreground="{StaticResource StudioAccentHoverBrush}" /></Grid>
               <Grid ColumnDefinitions="*,Auto"><TextBlock Text="Open Project" FontSize="11.5" /><TextBlock Grid.Column="1" Text="Ctrl + O" Classes="tabular-readout" FontSize="11" Foreground="{StaticResource StudioAccentHoverBrush}" /></Grid>
               <Grid ColumnDefinitions="*,Auto"><TextBlock Text="Save / Save As" FontSize="11.5" /><TextBlock Grid.Column="1" Text="Ctrl + S / Ctrl + Shift + S" Classes="tabular-readout" FontSize="11" Foreground="{StaticResource StudioAccentHoverBrush}" /></Grid>
               <Grid ColumnDefinitions="*,Auto"><TextBlock Text="Import Media" FontSize="11.5" /><TextBlock Grid.Column="1" Text="Ctrl + I" Classes="tabular-readout" FontSize="11" Foreground="{StaticResource StudioAccentHoverBrush}" /></Grid>
+              <Grid ColumnDefinitions="*,Auto"><TextBlock Text="Export &amp; Render Queue" FontSize="11.5" /><TextBlock Grid.Column="1" Text="Ctrl + M" Classes="tabular-readout" FontSize="11" Foreground="{StaticResource StudioAccentHoverBrush}" /></Grid>
               <Grid ColumnDefinitions="*,Auto"><TextBlock Text="Composition Settings" FontSize="11.5" /><TextBlock Grid.Column="1" Text="Ctrl + K" Classes="tabular-readout" FontSize="11" Foreground="{StaticResource StudioAccentHoverBrush}" /></Grid>
               <Grid ColumnDefinitions="*,Auto"><TextBlock Text="Undo / Redo" FontSize="11.5" /><TextBlock Grid.Column="1" Text="Ctrl + Z / Ctrl + Y" Classes="tabular-readout" FontSize="11" Foreground="{StaticResource StudioAccentHoverBrush}" /></Grid>
             </StackPanel>
@@ -38,11 +40,12 @@
         <!-- Timeline & Layers -->
         <StackPanel Spacing="4">
           <TextBlock Text="TIMELINE &amp; PLAYBACK" Classes="section-heading" Margin="0,0,0,2" />
-          <Border Background="{StaticResource StudioBgHeaderBrush}" BorderBrush="{StaticResource StudioBorderSubtleBrush}" BorderThickness="1" CornerRadius="4" Padding="10,6">
+          <Border Background="#0BFFFFFF" BorderBrush="#16FFFFFF" BorderThickness="1" CornerRadius="12" Padding="12,8">
             <StackPanel Spacing="6">
               <Grid ColumnDefinitions="*,Auto"><TextBlock Text="Play / Pause" FontSize="11.5" /><TextBlock Grid.Column="1" Text="Space" Classes="tabular-readout" FontSize="11" Foreground="{StaticResource StudioAccentHoverBrush}" /></Grid>
               <Grid ColumnDefinitions="*,Auto"><TextBlock Text="Previous / Next Frame" FontSize="11.5" /><TextBlock Grid.Column="1" Text="Left / Right" Classes="tabular-readout" FontSize="11" Foreground="{StaticResource StudioAccentHoverBrush}" /></Grid>
               <Grid ColumnDefinitions="*,Auto"><TextBlock Text="Go to Start / End" FontSize="11.5" /><TextBlock Grid.Column="1" Text="Home / End" Classes="tabular-readout" FontSize="11" Foreground="{StaticResource StudioAccentHoverBrush}" /></Grid>
+              <Grid ColumnDefinitions="*,Auto"><TextBlock Text="Split Layer at Playhead" FontSize="11.5" /><TextBlock Grid.Column="1" Text="S" Classes="tabular-readout" FontSize="11" Foreground="{StaticResource StudioAccentHoverBrush}" /></Grid>
               <Grid ColumnDefinitions="*,Auto"><TextBlock Text="Duplicate Selected Layer" FontSize="11.5" /><TextBlock Grid.Column="1" Text="Ctrl + D" Classes="tabular-readout" FontSize="11" Foreground="{StaticResource StudioAccentHoverBrush}" /></Grid>
               <Grid ColumnDefinitions="*,Auto"><TextBlock Text="Delete Selected Layer" FontSize="11.5" /><TextBlock Grid.Column="1" Text="Delete" Classes="tabular-readout" FontSize="11" Foreground="{StaticResource StudioAccentHoverBrush}" /></Grid>
             </StackPanel>
@@ -52,11 +55,11 @@
         <!-- Tools & Viewport -->
         <StackPanel Spacing="4">
           <TextBlock Text="TOOLS &amp; VIEWPORT" Classes="section-heading" Margin="0,0,0,2" />
-          <Border Background="{StaticResource StudioBgHeaderBrush}" BorderBrush="{StaticResource StudioBorderSubtleBrush}" BorderThickness="1" CornerRadius="4" Padding="10,6">
+          <Border Background="#0BFFFFFF" BorderBrush="#16FFFFFF" BorderThickness="1" CornerRadius="12" Padding="12,8">
             <StackPanel Spacing="6">
-              <Grid ColumnDefinitions="*,Auto"><TextBlock Text="Selection / Hand / Zoom Tool" FontSize="11.5" /><TextBlock Grid.Column="1" Text="V / H / Z" Classes="tabular-readout" FontSize="11" Foreground="{StaticResource StudioAccentHoverBrush}" /></Grid>
-              <Grid ColumnDefinitions="*,Auto"><TextBlock Text="Rotation / Anchor Tool" FontSize="11.5" /><TextBlock Grid.Column="1" Text="W / Y" Classes="tabular-readout" FontSize="11" Foreground="{StaticResource StudioAccentHoverBrush}" /></Grid>
-              <Grid ColumnDefinitions="*,Auto"><TextBlock Text="Pen / Shape / Type Tool" FontSize="11.5" /><TextBlock Grid.Column="1" Text="G / Q / T" Classes="tabular-readout" FontSize="11" Foreground="{StaticResource StudioAccentHoverBrush}" /></Grid>
+              <Grid ColumnDefinitions="*,Auto"><TextBlock Text="Selection / Hand / Zoom / Crop Tool" FontSize="11.5" /><TextBlock Grid.Column="1" Text="V / H / Z / C" Classes="tabular-readout" FontSize="11" Foreground="{StaticResource StudioAccentHoverBrush}" /></Grid>
+              <Grid ColumnDefinitions="*,Auto"><TextBlock Text="Temporary Pan (from any tool)" FontSize="11.5" /><TextBlock Grid.Column="1" Text="Space + Drag / Middle Drag" Classes="tabular-readout" FontSize="11" Foreground="{StaticResource StudioAccentHoverBrush}" /></Grid>
+              <Grid ColumnDefinitions="*,Auto"><TextBlock Text="Zoom Out (with Zoom Tool)" FontSize="11.5" /><TextBlock Grid.Column="1" Text="Alt + Click / Right-Click" Classes="tabular-readout" FontSize="11" Foreground="{StaticResource StudioAccentHoverBrush}" /></Grid>
               <Grid ColumnDefinitions="*,Auto"><TextBlock Text="Full-Screen Preview" FontSize="11.5" /><TextBlock Grid.Column="1" Text="F11 / Esc" Classes="tabular-readout" FontSize="11" Foreground="{StaticResource StudioAccentHoverBrush}" /></Grid>
               <Grid ColumnDefinitions="*,Auto"><TextBlock Text="Zoom Viewer / Timeline" FontSize="11.5" /><TextBlock Grid.Column="1" Text="Ctrl + Mouse Wheel" Classes="tabular-readout" FontSize="11" Foreground="{StaticResource StudioAccentHoverBrush}" /></Grid>
             </StackPanel>
@@ -72,5 +75,6 @@
             HorizontalAlignment="Right"
             Margin="0,12,0,0"
             Click="OnCloseClick" />
-  </Grid>
+    </Grid>
+  </Border>
 </Window>

@@ -6,12 +6,12 @@
              x:DataType="vm:CropToolViewModel">
   <UserControl.Styles>
     <Style Selector="Button.aspect-btn">
-      <Setter Property="Background" Value="{StaticResource StudioBgControlBrush}" />
+      <Setter Property="Background" Value="#10FFFFFF" />
       <Setter Property="Foreground" Value="{StaticResource StudioTextSecondaryBrush}" />
-      <Setter Property="BorderBrush" Value="{StaticResource StudioBorderSubtleBrush}" />
-      <Setter Property="BorderThickness" Value="1" />
-      <Setter Property="CornerRadius" Value="4" />
-      <Setter Property="Padding" Value="8,6" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="CornerRadius" Value="10" />
+      <Setter Property="Padding" Value="10,7" />
       <Setter Property="FontSize" Value="11" />
       <Setter Property="FontWeight" Value="Medium" />
       <Setter Property="HorizontalAlignment" Value="Stretch" />
@@ -19,17 +19,31 @@
       <Setter Property="Cursor" Value="Hand" />
     </Style>
     <Style Selector="Button.aspect-btn:pointerover /template/ ContentPresenter">
-      <Setter Property="Background" Value="{StaticResource StudioBgControlHoverBrush}" />
-      <Setter Property="Foreground" Value="{StaticResource StudioTextPrimaryBrush}" />
-      <Setter Property="BorderBrush" Value="#464D57" />
+      <Setter Property="Background" Value="#1CFFFFFF" />
+      <Setter Property="Foreground" Value="#FFFFFF" />
     </Style>
     <Style Selector="Button.aspect-btn.selected /template/ ContentPresenter">
-      <Setter Property="Background" Value="{StaticResource StudioAccentSoftBrush}" />
-      <Setter Property="BorderBrush" Value="{StaticResource StudioAccentBrush}" />
-      <Setter Property="Foreground" Value="{StaticResource StudioTextPrimaryBrush}" />
+      <Setter Property="Background" Value="{StaticResource StudioAccentBrush}" />
+      <Setter Property="Foreground" Value="#FFFFFF" />
     </Style>
     <Style Selector="Button.aspect-btn.selected">
-      <Setter Property="Foreground" Value="{StaticResource StudioTextPrimaryBrush}" />
+      <Setter Property="Foreground" Value="#FFFFFF" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+
+    <Style Selector="Button.shape-card-btn">
+      <Setter Property="Background" Value="#0EFFFFFF" />
+      <Setter Property="BorderBrush" Value="#18FFFFFF" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="12" />
+      <Setter Property="Padding" Value="12,11" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Button.shape-card-btn:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="#1AFFFFFF" />
+      <Setter Property="BorderBrush" Value="#30FFFFFF" />
     </Style>
   </UserControl.Styles>
 
@@ -39,195 +53,228 @@
       <Border Grid.Row="0" Classes="studio-panel-header">
         <Grid ColumnDefinitions="Auto,*,Auto">
           <Border Classes="panel-tab-active">
-            <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-              <Path Data="{StaticResource IconCrop}" Width="12" Height="12" Stretch="Uniform"
-                    Stroke="{StaticResource StudioTextSecondaryBrush}" StrokeThickness="1.35" StrokeLineCap="Round" />
-              <TextBlock Text="Crop &amp; Aspect" Classes="panel-title" />
+            <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
+              <Path Data="{StaticResource IconShapesRail}" Width="13" Height="13" Stretch="Uniform"
+                    Stroke="{StaticResource StudioAccentHoverBrush}" StrokeThickness="1.4" StrokeLineCap="Round" />
+              <TextBlock Text="Shapes &amp; Crop" Classes="panel-title" />
             </StackPanel>
           </Border>
 
           <ToggleButton Grid.Column="2"
                         Classes="active-tool-btn"
-                        Width="68" Height="22"
+                        Width="72" Height="24"
                         IsEnabled="{Binding CanEditCrop}"
                         IsChecked="{Binding IsCropModeActive, Mode=OneWay}"
                         Command="{Binding ToggleCropModeCommand}"
                         ToolTip.Tip="Toggle Interactive Crop Frame on Composition Viewer">
-            <TextBlock Text="Overlay" FontSize="10.5" VerticalAlignment="Center" />
+            <TextBlock Text="Overlay" FontSize="10.5" FontWeight="Medium" VerticalAlignment="Center" />
           </ToggleButton>
         </Grid>
       </Border>
 
-      <!-- 2. Body -->
+      <!-- 2. Scrollable Body: Shapes & Solids Creation + Non-Destructive Crop & Aspect Ratio -->
       <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
-        <StackPanel Margin="10" Spacing="12">
-          <!-- Guidance Empty State when no Image/Video layer is selected -->
-          <Border IsVisible="{Binding ShowUnsupportedMessage}"
-                  Background="{StaticResource StudioBgCanvasBrush}"
-                  BorderBrush="{StaticResource StudioBorderSubtleBrush}"
-                  BorderThickness="1"
-                  CornerRadius="6"
-                  Padding="14,18">
-            <StackPanel Spacing="8" HorizontalAlignment="Center">
-              <Border Width="36" Height="36"
-                      CornerRadius="8"
-                      Background="{StaticResource StudioBgControlBrush}"
-                      BorderBrush="{StaticResource StudioBorderBrush}"
-                      BorderThickness="1"
-                      HorizontalAlignment="Center">
-                <Path Data="{StaticResource IconCrop}" Width="18" Height="18" Stretch="Uniform"
-                      Stroke="{StaticResource StudioTextSecondaryBrush}" StrokeThickness="1.4" StrokeLineCap="Round" />
-              </Border>
-              <TextBlock Text="Crop &amp; Aspect Ratio"
-                         FontSize="13"
-                         FontWeight="SemiBold"
-                         Foreground="{StaticResource StudioTextPrimaryBrush}"
-                         HorizontalAlignment="Center" />
-              <TextBlock Text="Select an Image or Video layer in the Timeline or Viewer to crop non-destructively."
-                         FontSize="11"
-                         Foreground="{StaticResource StudioTextSecondaryBrush}"
-                         TextWrapping="Wrap"
-                         TextAlignment="Center" />
-            </StackPanel>
-          </Border>
-
-          <!-- Active Image / Video Layer Crop Controls -->
-          <StackPanel IsVisible="{Binding IsCropSupportedLayer}" Spacing="12">
-            <!-- Selected Layer Info Card -->
-            <Border Background="{StaticResource StudioBgHeaderBrush}"
-                    BorderBrush="{StaticResource StudioBorderSubtleBrush}"
-                    BorderThickness="1"
-                    CornerRadius="4"
-                    Padding="9,7">
-              <StackPanel Spacing="5">
-                <Grid ColumnDefinitions="*,Auto">
-                  <TextBlock Text="{Binding SelectedLayerName}"
-                             FontSize="11.5"
-                             FontWeight="SemiBold"
-                             Foreground="{StaticResource StudioTextPrimaryBrush}"
-                             TextTrimming="CharacterEllipsis"
-                             VerticalAlignment="Center" />
-                  <Border Grid.Column="1"
-                          Background="{StaticResource StudioBgControlBrush}"
-                          BorderBrush="{StaticResource StudioBorderBrush}"
-                          BorderThickness="1"
-                          CornerRadius="3"
-                          Padding="5,1"
-                          Margin="6,0,0,0">
-                    <TextBlock Text="{Binding SelectedLayerTypeLabel}" FontSize="9.5" Foreground="{StaticResource StudioTextSecondaryBrush}" />
+        <StackPanel Margin="12" Spacing="14">
+          <!-- Shapes & Solids Creation -->
+          <StackPanel Spacing="8">
+            <TextBlock Text="SHAPES &amp; SOLIDS" Classes="section-heading" />
+            <Grid ColumnDefinitions="*,8,*">
+              <Button Grid.Column="0"
+                      Classes="shape-card-btn"
+                      Command="{Binding AddShapeLayerCommand}"
+                      ToolTip.Tip="Add Vector Shape Layer to Active Composition">
+                <StackPanel Spacing="6" HorizontalAlignment="Center">
+                  <Border Width="32" Height="32" CornerRadius="10" Background="{StaticResource StudioAccentSoftBrush}" HorizontalAlignment="Center">
+                    <Path Data="{StaticResource IconShapeTool}" Width="15" Height="15" Stretch="Uniform"
+                          Stroke="{StaticResource StudioAccentHoverBrush}" StrokeThickness="1.5" />
                   </Border>
-                </Grid>
+                  <TextBlock Text="Vector Shape" FontSize="11.5" FontWeight="Medium" Foreground="{StaticResource StudioTextPrimaryBrush}" HorizontalAlignment="Center" />
+                </StackPanel>
+              </Button>
 
-                <Grid ColumnDefinitions="*,Auto">
-                  <TextBlock Text="Source" FontSize="10" Foreground="{StaticResource StudioTextMutedBrush}" />
-                  <TextBlock Grid.Column="1" Text="{Binding SourceDimensionsLabel}" Classes="tabular-readout" FontSize="10" Foreground="{StaticResource StudioTextSecondaryBrush}" />
-                </Grid>
-                <Grid ColumnDefinitions="*,Auto">
-                  <TextBlock Text="Output" FontSize="10" Foreground="{StaticResource StudioTextMutedBrush}" />
-                  <TextBlock Grid.Column="1" Text="{Binding CroppedDimensionsLabel}" Classes="tabular-readout" FontSize="10" Foreground="{StaticResource StudioTextPrimaryBrush}" />
-                </Grid>
+              <Button Grid.Column="2"
+                      Classes="shape-card-btn"
+                      Command="{Binding AddSolidLayerCommand}"
+                      ToolTip.Tip="Add Solid Color Backdrop Layer to Active Composition">
+                <StackPanel Spacing="6" HorizontalAlignment="Center">
+                  <Border Width="32" Height="32" CornerRadius="10" Background="#16FFFFFF" HorizontalAlignment="Center">
+                    <Path Data="{StaticResource IconSolid}" Width="15" Height="15" Stretch="Uniform"
+                          Stroke="{StaticResource StudioTextPrimaryBrush}" StrokeThickness="1.5" />
+                  </Border>
+                  <TextBlock Text="Solid Matte" FontSize="11.5" FontWeight="Medium" Foreground="{StaticResource StudioTextPrimaryBrush}" HorizontalAlignment="Center" />
+                </StackPanel>
+              </Button>
+            </Grid>
+          </StackPanel>
+
+          <Border Height="1" Background="{StaticResource StudioBorderSubtleBrush}" />
+
+          <!-- Crop & Aspect Ratio Section -->
+          <StackPanel Spacing="10">
+            <TextBlock Text="CROP &amp; ASPECT RATIO" Classes="section-heading" />
+
+            <!-- Guidance Empty State when no Image/Video layer is selected -->
+            <Border IsVisible="{Binding ShowUnsupportedMessage}"
+                    Background="#0BFFFFFF"
+                    BorderBrush="#14FFFFFF"
+                    BorderThickness="1"
+                    CornerRadius="12"
+                    Padding="14,16">
+              <StackPanel Spacing="8" HorizontalAlignment="Center">
+                <Border Width="36" Height="36"
+                        CornerRadius="12"
+                        Background="#14FFFFFF"
+                        HorizontalAlignment="Center">
+                  <Path Data="{StaticResource IconCrop}" Width="17" Height="17" Stretch="Uniform"
+                        Stroke="{StaticResource StudioTextSecondaryBrush}" StrokeThickness="1.45" StrokeLineCap="Round" />
+                </Border>
+                <TextBlock Text="Non-Destructive Crop"
+                           FontSize="12.5"
+                           FontWeight="SemiBold"
+                           Foreground="{StaticResource StudioTextPrimaryBrush}"
+                           HorizontalAlignment="Center" />
+                <TextBlock Text="Select an Image or Video layer in the Timeline or Player to crop and change aspect ratio."
+                           FontSize="11"
+                           Foreground="{StaticResource StudioTextSecondaryBrush}"
+                           TextWrapping="Wrap"
+                           TextAlignment="Center" />
               </StackPanel>
             </Border>
 
-            <!-- Aspect Ratio Presets Grid -->
-            <StackPanel Spacing="6" IsEnabled="{Binding CanEditCrop}">
-              <TextBlock Text="ASPECT RATIO PRESETS" Classes="section-heading" />
+            <!-- Active Image / Video Layer Crop Controls -->
+            <StackPanel IsVisible="{Binding IsCropSupportedLayer}" Spacing="12">
+              <!-- Selected Layer Info Card -->
+              <Border Background="#0BFFFFFF"
+                      BorderBrush="#14FFFFFF"
+                      BorderThickness="1"
+                      CornerRadius="12"
+                      Padding="11,9">
+                <StackPanel Spacing="6">
+                  <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Text="{Binding SelectedLayerName}"
+                               FontSize="12"
+                               FontWeight="SemiBold"
+                               Foreground="{StaticResource StudioTextPrimaryBrush}"
+                               TextTrimming="CharacterEllipsis"
+                               VerticalAlignment="Center" />
+                    <Border Grid.Column="1"
+                            Background="#18FFFFFF"
+                            CornerRadius="999"
+                            Padding="8,2"
+                            Margin="6,0,0,0">
+                      <TextBlock Text="{Binding SelectedLayerTypeLabel}" FontSize="9.5" Foreground="{StaticResource StudioTextSecondaryBrush}" />
+                    </Border>
+                  </Grid>
 
-              <Grid ColumnDefinitions="*,6,*" RowDefinitions="Auto,6,Auto,6,Auto,6,Auto">
-                <Button Grid.Row="0" Grid.Column="0"
-                        Classes="aspect-btn" Classes.selected="{Binding IsOriginalSelected}"
-                        Content="Original"
-                        Command="{Binding SelectPresetCommand}" CommandParameter="{x:Static domain:CropAspectPreset.Original}"
-                        ToolTip.Tip="Restore original full frame aspect ratio" />
-                <Button Grid.Row="0" Grid.Column="2"
-                        Classes="aspect-btn" Classes.selected="{Binding IsFreeSelected}"
-                        Content="Free"
-                        Command="{Binding SelectPresetCommand}" CommandParameter="{x:Static domain:CropAspectPreset.Free}"
-                        ToolTip.Tip="Freely drag crop edges without locking aspect ratio" />
+                  <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Text="Source" FontSize="10.5" Foreground="{StaticResource StudioTextMutedBrush}" />
+                    <TextBlock Grid.Column="1" Text="{Binding SourceDimensionsLabel}" Classes="tabular-readout" FontSize="10.5" Foreground="{StaticResource StudioTextSecondaryBrush}" />
+                  </Grid>
+                  <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Text="Output" FontSize="10.5" Foreground="{StaticResource StudioTextMutedBrush}" />
+                    <TextBlock Grid.Column="1" Text="{Binding CroppedDimensionsLabel}" Classes="tabular-readout" FontSize="10.5" Foreground="{StaticResource StudioTextPrimaryBrush}" />
+                  </Grid>
+                </StackPanel>
+              </Border>
 
-                <Button Grid.Row="2" Grid.Column="0"
-                        Classes="aspect-btn" Classes.selected="{Binding IsSquareSelected}"
-                        Content="1:1 (4:4)"
-                        Command="{Binding SelectPresetCommand}" CommandParameter="{x:Static domain:CropAspectPreset.Square1x1}"
-                        ToolTip.Tip="Square 1:1 aspect ratio" />
-                <Button Grid.Row="2" Grid.Column="2"
-                        Classes="aspect-btn" Classes.selected="{Binding Is16x9Selected}"
-                        Content="16:9"
-                        Command="{Binding SelectPresetCommand}" CommandParameter="{x:Static domain:CropAspectPreset.Landscape16x9}"
-                        ToolTip.Tip="Widescreen 16:9 landscape" />
+              <!-- Aspect Ratio Presets Grid -->
+              <StackPanel Spacing="6" IsEnabled="{Binding CanEditCrop}">
+                <TextBlock Text="ASPECT PRESETS" Classes="section-heading" />
 
-                <Button Grid.Row="4" Grid.Column="0"
-                        Classes="aspect-btn" Classes.selected="{Binding Is9x16Selected}"
-                        Content="9:16"
-                        Command="{Binding SelectPresetCommand}" CommandParameter="{x:Static domain:CropAspectPreset.Portrait9x16}"
-                        ToolTip.Tip="Vertical 9:16 Reels / Shorts" />
-                <Button Grid.Row="4" Grid.Column="2"
-                        Classes="aspect-btn" Classes.selected="{Binding Is4x3Selected}"
-                        Content="4:3"
-                        Command="{Binding SelectPresetCommand}" CommandParameter="{x:Static domain:CropAspectPreset.Classic4x3}"
-                        ToolTip.Tip="Classic 4:3 format" />
+                <Grid ColumnDefinitions="*,6,*" RowDefinitions="Auto,6,Auto,6,Auto,6,Auto">
+                  <Button Grid.Row="0" Grid.Column="0"
+                          Classes="aspect-btn" Classes.selected="{Binding IsOriginalSelected}"
+                          Content="Original"
+                          Command="{Binding SelectPresetCommand}" CommandParameter="{x:Static domain:CropAspectPreset.Original}"
+                          ToolTip.Tip="Restore original full frame aspect ratio" />
+                  <Button Grid.Row="0" Grid.Column="2"
+                          Classes="aspect-btn" Classes.selected="{Binding IsFreeSelected}"
+                          Content="Free"
+                          Command="{Binding SelectPresetCommand}" CommandParameter="{x:Static domain:CropAspectPreset.Free}"
+                          ToolTip.Tip="Freely drag crop edges without locking aspect ratio" />
 
-                <Button Grid.Row="6" Grid.Column="0" Grid.ColumnSpan="3"
-                        Classes="aspect-btn" Classes.selected="{Binding Is16x10Selected}"
-                        Content="16:10"
-                        Command="{Binding SelectPresetCommand}" CommandParameter="{x:Static domain:CropAspectPreset.Wide16x10}"
-                        ToolTip.Tip="Widescreen 16:10 format" />
+                  <Button Grid.Row="2" Grid.Column="0"
+                          Classes="aspect-btn" Classes.selected="{Binding IsSquareSelected}"
+                          Content="1:1 (4:4)"
+                          Command="{Binding SelectPresetCommand}" CommandParameter="{x:Static domain:CropAspectPreset.Square1x1}"
+                          ToolTip.Tip="Square 1:1 aspect ratio" />
+                  <Button Grid.Row="2" Grid.Column="2"
+                          Classes="aspect-btn" Classes.selected="{Binding Is16x9Selected}"
+                          Content="16:9"
+                          Command="{Binding SelectPresetCommand}" CommandParameter="{x:Static domain:CropAspectPreset.Landscape16x9}"
+                          ToolTip.Tip="Widescreen 16:9 landscape" />
+
+                  <Button Grid.Row="4" Grid.Column="0"
+                          Classes="aspect-btn" Classes.selected="{Binding Is9x16Selected}"
+                          Content="9:16"
+                          Command="{Binding SelectPresetCommand}" CommandParameter="{x:Static domain:CropAspectPreset.Portrait9x16}"
+                          ToolTip.Tip="Vertical 9:16 Reels / Shorts" />
+                  <Button Grid.Row="4" Grid.Column="2"
+                          Classes="aspect-btn" Classes.selected="{Binding Is4x3Selected}"
+                          Content="4:3"
+                          Command="{Binding SelectPresetCommand}" CommandParameter="{x:Static domain:CropAspectPreset.Classic4x3}"
+                          ToolTip.Tip="Classic 4:3 format" />
+
+                  <Button Grid.Row="6" Grid.Column="0" Grid.ColumnSpan="3"
+                          Classes="aspect-btn" Classes.selected="{Binding Is16x10Selected}"
+                          Content="16:10"
+                          Command="{Binding SelectPresetCommand}" CommandParameter="{x:Static domain:CropAspectPreset.Wide16x10}"
+                          ToolTip.Tip="Widescreen 16:10 format" />
+                </Grid>
+              </StackPanel>
+
+              <!-- Fine Crop Bounds (%) -->
+              <StackPanel Spacing="6" IsEnabled="{Binding CanEditCrop}">
+                <TextBlock Text="CROP BOUNDS (%)" Classes="section-heading" />
+
+                <Grid ColumnDefinitions="*,8,*" RowDefinitions="Auto,6,Auto">
+                  <StackPanel Grid.Row="0" Grid.Column="0" Spacing="3">
+                    <TextBlock Text="Left" FontSize="10" Foreground="{StaticResource StudioTextMutedBrush}" />
+                    <NumericUpDown Classes="studio-num" Value="{Binding LeftPercent, Mode=TwoWay}" Minimum="0" Maximum="98" Increment="0.5" FormatString="0.0" ClipValueToMinMax="True" />
+                  </StackPanel>
+                  <StackPanel Grid.Row="0" Grid.Column="2" Spacing="3">
+                    <TextBlock Text="Right" FontSize="10" Foreground="{StaticResource StudioTextMutedBrush}" />
+                    <NumericUpDown Classes="studio-num" Value="{Binding RightPercent, Mode=TwoWay}" Minimum="2" Maximum="100" Increment="0.5" FormatString="0.0" ClipValueToMinMax="True" />
+                  </StackPanel>
+
+                  <StackPanel Grid.Row="2" Grid.Column="0" Spacing="3">
+                    <TextBlock Text="Top" FontSize="10" Foreground="{StaticResource StudioTextMutedBrush}" />
+                    <NumericUpDown Classes="studio-num" Value="{Binding TopPercent, Mode=TwoWay}" Minimum="0" Maximum="98" Increment="0.5" FormatString="0.0" ClipValueToMinMax="True" />
+                  </StackPanel>
+                  <StackPanel Grid.Row="2" Grid.Column="2" Spacing="3">
+                    <TextBlock Text="Bottom" FontSize="10" Foreground="{StaticResource StudioTextMutedBrush}" />
+                    <NumericUpDown Classes="studio-num" Value="{Binding BottomPercent, Mode=TwoWay}" Minimum="2" Maximum="100" Increment="0.5" FormatString="0.0" ClipValueToMinMax="True" />
+                  </StackPanel>
+                </Grid>
+              </StackPanel>
+
+              <!-- Action Buttons: Apply & Reset -->
+              <Grid ColumnDefinitions="*,8,*" IsEnabled="{Binding CanEditCrop}" Margin="0,4,0,0">
+                <Button Grid.Column="0"
+                        Classes="studio-btn-accent"
+                        Content="Apply"
+                        Padding="10,6"
+                        Command="{Binding ApplyCropCommand}"
+                        ToolTip.Tip="Apply non-destructive GPU crop (supports Undo/Redo)" />
+                <Button Grid.Column="2"
+                        Classes="studio-btn"
+                        Content="Reset"
+                        Padding="10,6"
+                        Command="{Binding ResetCropCommand}"
+                        ToolTip.Tip="Reset crop back to Original full frame" />
               </Grid>
             </StackPanel>
-
-            <Border Height="1" Background="{StaticResource StudioBorderSubtleBrush}" />
-
-            <!-- Fine Crop Bounds (%) -->
-            <StackPanel Spacing="6" IsEnabled="{Binding CanEditCrop}">
-              <TextBlock Text="CROP BOUNDS (%)" Classes="section-heading" />
-
-              <Grid ColumnDefinitions="*,8,*" RowDefinitions="Auto,6,Auto">
-                <StackPanel Grid.Row="0" Grid.Column="0" Spacing="3">
-                  <TextBlock Text="Left" FontSize="10" Foreground="{StaticResource StudioTextMutedBrush}" />
-                  <NumericUpDown Classes="studio-num" Value="{Binding LeftPercent, Mode=TwoWay}" Minimum="0" Maximum="98" Increment="0.5" FormatString="0.0" ClipValueToMinMax="True" />
-                </StackPanel>
-                <StackPanel Grid.Row="0" Grid.Column="2" Spacing="3">
-                  <TextBlock Text="Right" FontSize="10" Foreground="{StaticResource StudioTextMutedBrush}" />
-                  <NumericUpDown Classes="studio-num" Value="{Binding RightPercent, Mode=TwoWay}" Minimum="2" Maximum="100" Increment="0.5" FormatString="0.0" ClipValueToMinMax="True" />
-                </StackPanel>
-
-                <StackPanel Grid.Row="2" Grid.Column="0" Spacing="3">
-                  <TextBlock Text="Top" FontSize="10" Foreground="{StaticResource StudioTextMutedBrush}" />
-                  <NumericUpDown Classes="studio-num" Value="{Binding TopPercent, Mode=TwoWay}" Minimum="0" Maximum="98" Increment="0.5" FormatString="0.0" ClipValueToMinMax="True" />
-                </StackPanel>
-                <StackPanel Grid.Row="2" Grid.Column="2" Spacing="3">
-                  <TextBlock Text="Bottom" FontSize="10" Foreground="{StaticResource StudioTextMutedBrush}" />
-                  <NumericUpDown Classes="studio-num" Value="{Binding BottomPercent, Mode=TwoWay}" Minimum="2" Maximum="100" Increment="0.5" FormatString="0.0" ClipValueToMinMax="True" />
-                </StackPanel>
-              </Grid>
-            </StackPanel>
-
-            <!-- Action Buttons: Apply & Reset -->
-            <Grid ColumnDefinitions="*,6,*" IsEnabled="{Binding CanEditCrop}" Margin="0,4,0,0">
-              <Button Grid.Column="0"
-                      Classes="studio-btn-accent"
-                      Content="Apply"
-                      Padding="10,6"
-                      Command="{Binding ApplyCropCommand}"
-                      ToolTip.Tip="Apply non-destructive GPU crop (supports Undo/Redo)" />
-              <Button Grid.Column="2"
-                      Classes="studio-btn"
-                      Content="Reset"
-                      Padding="10,6"
-                      Command="{Binding ResetCropCommand}"
-                      ToolTip.Tip="Reset crop back to Original full frame" />
-            </Grid>
           </StackPanel>
         </StackPanel>
       </ScrollViewer>
 
       <!-- 3. Footer Hint -->
       <Border Grid.Row="2"
-              Background="{StaticResource StudioBgHeaderBrush}"
+              Background="#06FFFFFF"
               BorderBrush="{StaticResource StudioBorderSubtleBrush}"
               BorderThickness="0,1,0,0"
-              Padding="10,5">
-        <TextBlock Text="Non-destructive GPU crop · Original media untouched"
+              Padding="12,7">
+        <TextBlock Text="Vector layers &amp; non-destructive GPU crop"
                    FontSize="10"
                    Foreground="{StaticResource StudioTextMutedBrush}"
                    TextTrimming="CharacterEllipsis" />

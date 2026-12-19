@@ -382,6 +382,7 @@ public sealed class PlaybackService : IPlaybackService
 
     public void Dispose()
     {
+        Task? loopTask;
         lock (_sync)
         {
             if (_disposed)
@@ -391,7 +392,30 @@ public sealed class PlaybackService : IPlaybackService
 
             _disposed = true;
             _isPlaying = false;
+            loopTask = _playbackLoopTask;
+            _playbackLoopTask = null;
             StopLoopLocked();
+        }
+
+        try
+        {
+            _audioEngine?.Stop();
+        }
+        catch
+        {
+            // Best-effort audio halt during shutdown
+        }
+
+        if (loopTask is not null)
+        {
+            try
+            {
+                loopTask.Wait(TimeSpan.FromMilliseconds(250));
+            }
+            catch
+            {
+                // Ignore cancellation/timeout during shutdown
+            }
         }
     }
 }

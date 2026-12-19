@@ -1,44 +1,79 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:MotionStudio.UI.ViewModels"
-             xmlns:domain="using:MotionStudio.Domain"
+             xmlns:models="using:MotionStudio.UI.Models"
+             xmlns:conv="using:MotionStudio.UI.Converters"
              xmlns:controls="using:MotionStudio.UI.Views.Controls"
              x:Class="MotionStudio.UI.Views.Panels.CompositionViewerView"
-             x:DataType="vm:CompositionViewerViewModel">
+             x:DataType="vm:CompositionViewerViewModel"
+             x:Name="ViewerRoot">
   <Border Classes="studio-panel">
     <Grid RowDefinitions="Auto,*,Auto">
-      <!-- AE-style Viewer Header Tab Bar -->
+      <!-- 1. Player Header: Comp Title + Compact GPU/FPS/Resolution Status Pill + Timecode -->
       <Border Grid.Row="0" Classes="studio-panel-header">
         <Grid ColumnDefinitions="Auto,*,Auto">
-          <Border Classes="panel-tab-active" Margin="0,0,10,0">
-            <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-              <Path Data="{StaticResource IconComposition}" Width="12" Height="12" Stretch="Uniform"
-                    Stroke="{StaticResource StudioTextSecondaryBrush}" StrokeThickness="1.35" />
-              <TextBlock Text="{Binding CompositionTitle}" Classes="panel-title" />
+          <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
+            <Path Data="{StaticResource IconComposition}" Width="12.5" Height="12.5" Stretch="Uniform"
+                  Stroke="{StaticResource StudioTextSecondaryBrush}" StrokeThickness="1.4" />
+            <TextBlock Text="{Binding CompositionTitle}" Classes="panel-title" />
+          </StackPanel>
+
+          <!-- Compact Render Status Badge (moved from removed bottom Status Bar) -->
+          <Border Grid.Column="1"
+                  HorizontalAlignment="Center"
+                  VerticalAlignment="Center"
+                  Background="#0EFFFFFF"
+                  BorderBrush="#16FFFFFF"
+                  BorderThickness="1"
+                  CornerRadius="999"
+                  Padding="10,2"
+                  Margin="8,0"
+                  ToolTip.Tip="Active Composition Resolution, Frame Rate &amp; GPU Render Engine">
+            <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
+              <Border Width="6" Height="6" CornerRadius="3"
+                      Background="{StaticResource StudioSuccessBrush}"
+                      IsVisible="{Binding IsGpuRenderingActive}"
+                      VerticalAlignment="Center" />
+              <Border Width="6" Height="6" CornerRadius="3"
+                      Background="{StaticResource StudioKeyframeBrush}"
+                      IsVisible="{Binding !IsGpuRenderingActive}"
+                      VerticalAlignment="Center" />
+              <TextBlock Text="{Binding RenderBackendLabel}"
+                         FontSize="10"
+                         FontWeight="SemiBold"
+                         Foreground="{StaticResource StudioTextPrimaryBrush}"
+                         VerticalAlignment="Center" />
+              <TextBlock Text="·"
+                         FontSize="10"
+                         Foreground="{StaticResource StudioTextMutedBrush}"
+                         VerticalAlignment="Center" />
+              <TextBlock Text="{Binding CompositionResolutionBadge}"
+                         FontSize="10"
+                         Foreground="{StaticResource StudioTextSecondaryBrush}"
+                         VerticalAlignment="Center"
+                         TextTrimming="CharacterEllipsis" />
             </StackPanel>
           </Border>
-
-          <TextBlock Grid.Column="1"
-                     Text="{Binding CompositionResolutionBadge}"
-                     FontSize="10.5"
-                     Foreground="{StaticResource StudioTextMutedBrush}"
-                     VerticalAlignment="Center"
-                     TextTrimming="CharacterEllipsis" />
 
           <TextBlock Grid.Column="2"
                      Text="{Binding Timecode}"
                      Classes="tabular-readout"
                      FontSize="11.5"
-                     FontWeight="Medium"
+                     FontWeight="SemiBold"
                      Foreground="{StaticResource StudioTextPrimaryBrush}" />
         </Grid>
       </Border>
 
-      <!-- Isolated Viewport Host + Interactive Empty Composition Overlay -->
+      <!-- 2. Isolated Viewport Host + Liquid Glass Empty Card + Floating Liquid Glass Tool Pill -->
       <Grid Grid.Row="1">
         <controls:CompositionViewportHost x:Name="ViewportHost"
                                           SurfaceWidth="{Binding CanvasDisplayWidth}"
                                           SurfaceHeight="{Binding CanvasDisplayHeight}"
+                                          PanOffsetX="{Binding PanOffsetX}"
+                                          PanOffsetY="{Binding PanOffsetY}"
+                                          ActiveToolId="{Binding ActiveCanvasToolId}"
+                                          IsSpacePanHeld="{Binding IsSpacePanHeld}"
+                                          IsAltKeyHeld="{Binding IsAltKeyHeld}"
                                           ShowCheckerboard="{Binding ShowCheckerboard}"
                                           ShowSafeMargins="{Binding ShowSafeMargins}"
                                           ShowGridGuides="{Binding ShowGridGuides}"
@@ -51,134 +86,147 @@
                                           ShowEmptyGuide="{Binding ShowEmptyViewportGuide}"
                                           ViewportLayers="{Binding ViewportLayers}" />
 
-        <!-- Floating Interactive Crop Action Bar (Apply / Reset directly on Composition Viewer) -->
-        <Border IsVisible="{Binding IsCropOverlayActive}"
+        <!-- Liquid Glass "Start Composing" Floating Card (iOS 26 aesthetic) -->
+        <Border IsVisible="{Binding ShowEmptyViewportGuide}"
+                Classes="liquid-glass"
+                CornerRadius="20"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                Padding="28,22"
+                MaxWidth="360">
+          <StackPanel Spacing="10" HorizontalAlignment="Center">
+            <Border Width="44" Height="44"
+                    CornerRadius="14"
+                    Background="{StaticResource StudioAccentSoftBrush}"
+                    BorderBrush="#330A84FF"
+                    BorderThickness="1"
+                    HorizontalAlignment="Center">
+              <Path Data="{StaticResource IconComposition}" Width="20" Height="20" Stretch="Uniform"
+                    Stroke="{StaticResource StudioAccentHoverBrush}" StrokeThickness="1.5" />
+            </Border>
+            <TextBlock Text="Start Composing"
+                       FontSize="15"
+                       FontWeight="SemiBold"
+                       Foreground="{StaticResource StudioTextPrimaryBrush}"
+                       HorizontalAlignment="Center" />
+            <TextBlock Text="Drop videos, images, or audio onto the canvas — or pick Text, Effects, or Shapes from the left rail."
+                       FontSize="11.5"
+                       Foreground="{StaticResource StudioTextSecondaryBrush}"
+                       TextWrapping="Wrap"
+                       TextAlignment="Center"
+                       LineHeight="17" />
+          </StackPanel>
+        </Border>
+
+        <!-- Centered Floating Liquid Glass Canvas Tool Pill (Selection, Hand, Zoom, Crop) -->
+        <Border Classes="liquid-glass-pill"
                 HorizontalAlignment="Center"
                 VerticalAlignment="Bottom"
-                Margin="0,0,0,14"
-                Background="#F0202328"
-                BorderBrush="{StaticResource StudioBorderBrush}"
-                BorderThickness="1"
-                CornerRadius="6"
-                Padding="10,6"
-                BoxShadow="0 6 20 0 #88000000">
-          <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-            <Path Data="{StaticResource IconCrop}" Width="12" Height="12" Stretch="Uniform"
-                  Stroke="{StaticResource StudioAccentBrush}" StrokeThickness="1.4" StrokeLineCap="Round" />
+                Margin="0,0,0,12"
+                Padding="6,4"
+                IsVisible="{Binding !IsCropOverlayActive}">
+          <ItemsControl ItemsSource="{Binding PlayerTools}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <StackPanel Orientation="Horizontal" Spacing="4" />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="models:EditorToolItem">
+                <ToggleButton Classes="active-tool-btn"
+                              IsChecked="{Binding IsSelected, Mode=OneWay}"
+                              Command="{Binding #ViewerRoot.((vm:CompositionViewerViewModel)DataContext).SelectPlayerToolCommand}"
+                              CommandParameter="{Binding}"
+                              ToolTip.Tip="{Binding TooltipText}">
+                  <Path Data="{Binding IconKey, Converter={x:Static conv:ResourceGeometryConverter.Instance}}"
+                        Width="14"
+                        Height="14"
+                        Stretch="Uniform"
+                        Stroke="{Binding $parent[ToggleButton].Foreground}"
+                        StrokeThickness="1.45"
+                        StrokeLineCap="Round"
+                        StrokeJoin="Round" />
+                </ToggleButton>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </Border>
+
+        <!-- Floating Liquid Glass Interactive Crop Action Pill (replaces Tool Pill in-place — zero layout shift!) -->
+        <Border Classes="liquid-glass-pill"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Bottom"
+                Margin="0,0,0,12"
+                Padding="12,5"
+                IsVisible="{Binding IsCropOverlayActive}">
+          <StackPanel Orientation="Horizontal"
+                      Spacing="10"
+                      VerticalAlignment="Center">
+            <Path Data="{StaticResource IconCrop}" Width="13" Height="13" Stretch="Uniform"
+                  Stroke="{StaticResource StudioAccentBrush}" StrokeThickness="1.5" StrokeLineCap="Round" />
             <TextBlock Text="{Binding CropOverlayStatusText}"
                        Classes="tabular-readout"
                        FontSize="11"
+                       VerticalAlignment="Center"
                        Foreground="{StaticResource StudioTextPrimaryBrush}" />
             <Border Width="1" Height="14" Background="{StaticResource StudioBorderBrush}" />
             <Button Classes="studio-btn-accent"
                     Content="Apply"
-                    Padding="10,3"
+                    Padding="13,3"
                     Height="24"
                     FontSize="10.5"
                     Command="{Binding ApplyActiveCropCommand}"
                     ToolTip.Tip="Apply Crop (Enter)" />
             <Button Classes="studio-btn"
                     Content="Reset"
-                    Padding="9,3"
+                    Padding="11,3"
                     Height="24"
                     FontSize="10.5"
                     Command="{Binding ResetActiveCropCommand}"
                     ToolTip.Tip="Reset Crop to Original" />
           </StackPanel>
         </Border>
-
-        <!-- CapCut + AE Inspired Interactive Empty State (only shown when composition has 0 visible layers) -->
-        <Border IsVisible="{Binding ShowEmptyViewportGuide}"
-                HorizontalAlignment="Center"
-                VerticalAlignment="Center"
-                Background="#E81B1B1E"
-                BorderBrush="{StaticResource StudioBorderBrush}"
-                BorderThickness="1"
-                CornerRadius="6"
-                Padding="22,18"
-                BoxShadow="0 8 24 0 #80000000">
-          <StackPanel Spacing="12" HorizontalAlignment="Center">
-            <StackPanel Spacing="4" HorizontalAlignment="Center">
-              <TextBlock Text="Start Composing"
-                         FontSize="13.5"
-                         FontWeight="SemiBold"
-                         Foreground="{StaticResource StudioTextPrimaryBrush}"
-                         HorizontalAlignment="Center" />
-              <TextBlock Text="Drop video, image, or project items here — or add a layer"
-                         FontSize="11"
-                         Foreground="{StaticResource StudioTextSecondaryBrush}"
-                         HorizontalAlignment="Center" />
-            </StackPanel>
-            <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Center">
-              <Button Classes="studio-btn" Padding="10,5"
-                      Command="{Binding QuickAddLayerCommand}" CommandParameter="{x:Static domain:LayerType.Text}">
-                <StackPanel Orientation="Horizontal" Spacing="5">
-                  <Path Data="{StaticResource IconTypeTool}" Width="11" Height="11" Stretch="Uniform"
-                        Stroke="{StaticResource StudioTextPrimaryBrush}" StrokeThickness="1.4" StrokeLineCap="Round" />
-                  <TextBlock Text="Add Text" />
-                </StackPanel>
-              </Button>
-              <Button Classes="studio-btn" Padding="10,5"
-                      Command="{Binding QuickAddLayerCommand}" CommandParameter="{x:Static domain:LayerType.Shape}">
-                <StackPanel Orientation="Horizontal" Spacing="5">
-                  <Path Data="{StaticResource IconShapeTool}" Width="11" Height="11" Stretch="Uniform"
-                        Stroke="{StaticResource StudioTextPrimaryBrush}" StrokeThickness="1.4" />
-                  <TextBlock Text="Add Shape" />
-                </StackPanel>
-              </Button>
-              <Button Classes="studio-btn" Padding="10,5"
-                      Command="{Binding QuickAddLayerCommand}" CommandParameter="{x:Static domain:LayerType.Solid}">
-                <StackPanel Orientation="Horizontal" Spacing="5">
-                  <Path Data="{StaticResource IconSolid}" Width="11" Height="11" Stretch="Uniform"
-                        Stroke="{StaticResource StudioTextPrimaryBrush}" StrokeThickness="1.4" />
-                  <TextBlock Text="Add Solid" />
-                </StackPanel>
-              </Button>
-            </StackPanel>
-          </StackPanel>
-        </Border>
       </Grid>
 
-      <!-- Bottom Viewport Control Bar (AE precision + CapCut clarity) -->
+      <!-- 3. Minimal Bottom Viewport Utility Strip -->
       <Border Grid.Row="2"
-              Background="{StaticResource StudioBgHeaderBrush}"
+              Background="#06FFFFFF"
               BorderBrush="{StaticResource StudioBorderSubtleBrush}"
               BorderThickness="0,1,0,0"
-              Padding="8,4">
+              Padding="10,5">
         <Grid ColumnDefinitions="Auto,*,Auto">
-          <!-- Left: Zoom & Fit Controls -->
+          <!-- Left: Zoom & Fit Pill Controls -->
           <StackPanel Orientation="Horizontal" Spacing="3" VerticalAlignment="Center">
-            <Button Classes="icon-btn"
+            <Button Classes="icon-btn" Width="24" Height="24"
                     ToolTip.Tip="Zoom Out (Ctrl + Scroll Down)"
                     Command="{Binding ZoomOutCommand}">
-              <Border Width="10" Height="1.6" CornerRadius="1"
-                      Background="{StaticResource StudioTextPrimaryBrush}"
+              <Border Width="9" Height="1.5" CornerRadius="1"
+                      Background="{StaticResource StudioTextSecondaryBrush}"
                       HorizontalAlignment="Center" VerticalAlignment="Center" />
             </Button>
             <ComboBox Classes="studio-combo"
-                      Width="74"
+                      Width="68" Height="23" MinHeight="23"
                       ItemsSource="{Binding ZoomPresets}"
                       SelectedItem="{Binding SelectedZoom}"
                       ToolTip.Tip="Viewport Magnification Ratio" />
-            <Button Classes="icon-btn"
+            <Button Classes="icon-btn" Width="24" Height="24"
                     ToolTip.Tip="Zoom In (Ctrl + Scroll Up)"
                     Command="{Binding ZoomInCommand}">
               <Path Data="{StaticResource IconPlus}" Width="10" Height="10" Stretch="Uniform"
-                    Stroke="{StaticResource StudioTextPrimaryBrush}" StrokeThickness="1.5" StrokeLineCap="Round" />
+                    Stroke="{StaticResource StudioTextSecondaryBrush}" StrokeThickness="1.5" StrokeLineCap="Round" />
             </Button>
-            <Button Classes="icon-btn"
-                    Margin="2,0,0,0"
+            <Button Classes="icon-btn" Width="24" Height="24"
                     ToolTip.Tip="Fit Composition to Viewport"
                     Command="{Binding ResetViewportCommand}">
               <Path Data="{StaticResource IconFit}" Width="12" Height="12" Stretch="Uniform"
-                    Stroke="{StaticResource StudioTextPrimaryBrush}" StrokeThickness="1.35" StrokeLineCap="Round" />
+                    Stroke="{StaticResource StudioTextSecondaryBrush}" StrokeThickness="1.35" StrokeLineCap="Round" />
             </Button>
           </StackPanel>
 
-          <!-- Center: Guides, Grid & Transparency Toggles -->
+          <!-- Center: Guides, Grid & Transparency Pill Toggles -->
           <StackPanel Grid.Column="1"
                       Orientation="Horizontal"
-                      Spacing="4"
+                      Spacing="3"
                       HorizontalAlignment="Center"
                       VerticalAlignment="Center">
             <ToggleButton Classes="tool-btn"
@@ -187,7 +235,7 @@
                           ToolTip.Tip="Toggle Transparency Grid">
               <Path Data="{StaticResource IconCheckerboard}"
                     Width="12.5" Height="12.5" Stretch="Uniform"
-                    Stroke="{StaticResource StudioTextPrimaryBrush}"
+                    Stroke="{Binding $parent[ToggleButton].Foreground}"
                     StrokeThickness="1.35" />
             </ToggleButton>
             <ToggleButton Classes="tool-btn"
@@ -196,7 +244,7 @@
                           ToolTip.Tip="Toggle Rule-of-Thirds Grid &amp; Center Guides">
               <Path Data="{StaticResource IconGrid}"
                     Width="12.5" Height="12.5" Stretch="Uniform"
-                    Stroke="{StaticResource StudioTextPrimaryBrush}"
+                    Stroke="{Binding $parent[ToggleButton].Foreground}"
                     StrokeThickness="1.35" />
             </ToggleButton>
             <ToggleButton Classes="tool-btn"
@@ -205,7 +253,7 @@
                           ToolTip.Tip="Toggle Title / Action Safe Margins">
               <Path Data="{StaticResource IconSafeMargins}"
                     Width="12.5" Height="12.5" Stretch="Uniform"
-                    Stroke="{StaticResource StudioTextPrimaryBrush}"
+                    Stroke="{Binding $parent[ToggleButton].Foreground}"
                     StrokeThickness="1.35" />
             </ToggleButton>
           </StackPanel>
@@ -213,12 +261,12 @@
           <!-- Right: Channel, Resolution & Full-Screen Preview -->
           <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
             <ComboBox Classes="studio-combo"
-                      Width="70"
+                      Width="66" Height="23" MinHeight="23"
                       ItemsSource="{Binding ChannelPresets}"
                       SelectedItem="{Binding SelectedChannel}"
                       ToolTip.Tip="Color Channel View" />
             <ComboBox Classes="studio-combo"
-                      Width="78"
+                      Width="74" Height="23" MinHeight="23"
                       ItemsSource="{Binding ResolutionPresets}"
                       SelectedItem="{Binding SelectedResolution}"
                       ToolTip.Tip="Preview Render Resolution" />
@@ -230,11 +278,11 @@
               <Grid>
                 <Path Data="{StaticResource IconFullscreen}"
                       Width="12" Height="12" Stretch="Uniform"
-                      Stroke="{StaticResource StudioTextPrimaryBrush}" StrokeThickness="1.35" StrokeLineCap="Round"
+                      Stroke="{Binding $parent[ToggleButton].Foreground}" StrokeThickness="1.35" StrokeLineCap="Round"
                       IsVisible="{Binding !IsFullScreenPreview}" />
                 <Path Data="{StaticResource IconExitFullscreen}"
                       Width="12" Height="12" Stretch="Uniform"
-                      Stroke="{StaticResource StudioTextPrimaryBrush}" StrokeThickness="1.35" StrokeLineCap="Round"
+                      Stroke="{Binding $parent[ToggleButton].Foreground}" StrokeThickness="1.35" StrokeLineCap="Round"
                       IsVisible="{Binding IsFullScreenPreview}" />
               </Grid>
             </ToggleButton>

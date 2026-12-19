@@ -1,7 +1,11 @@
 using MotionStudio.Application.Serialization;
 using MotionStudio.Application.Services;
 using MotionStudio.Application.UndoRedo;
+using MotionStudio.Core;
 using MotionStudio.Domain;
+using MotionStudio.Domain.Animation;
+using MotionStudio.Domain.Effects;
+using MotionStudio.Domain.Media;
 using Xunit;
 
 namespace MotionStudio.Tests;
@@ -341,6 +345,154 @@ public sealed class CoreEngineTests
             {
                 File.Delete(tempFile);
             }
+        }
+    }
+
+    [Fact]
+    public async Task Phase85_FullRoundTripSerialization_RestoresAllCompositionsLayersMediaKeyframesEffectsAndCrop()
+    {
+        var session = CreateSession(out var undoRedo, out var serializer);
+        session.RenameProject("Phase 8.5 Master Project");
+
+        // Add media asset reference
+        var fakeMediaPath = Path.Combine(Path.GetTempPath(), $"ms_roundtrip_media_{Guid.NewGuid():N}.png");
+        await File.WriteAllBytesAsync(fakeMediaPath, [1, 2, 3, 4]);
+
+        var tempProjectFile = Path.Combine(Path.GetTempPath(), $"ms_phase85_{Guid.NewGuid():N}.motionstudio");
+        try
+        {
+            var mediaAsset = new MediaAsset(
+                Guid.NewGuid(),
+                fakeMediaPath,
+                "HeroBanner.png",
+                MediaType.Image,
+                width: 1920,
+                height: 1080,
+                status: MediaImportStatus.Ready);
+            session.CurrentProject.AddMediaAsset(mediaAsset);
+
+            // Second composition made active
+            var comp2 = session.CreateComposition("Secondary 60fps Comp", 2560, 1440, 60.0, TimeSpan.FromSeconds(12));
+            Assert.Equal(comp2.CompositionId, session.CurrentProject.ActiveCompositionId);
+
+            // Image layer with CropRect, Bezier keyframes, chained effects (one animated, one disabled with color)
+            var imgLayer = session.AddMediaLayer(mediaAsset.AssetId, 1280, 720)!;
+            imgLayer.BlendMode = BlendMode.Screen;
+            imgLayer.LabelColorHex = "#4389D8";
+            imgLayer.SetTiming(TimeSpan.FromSeconds(1.5), TimeSpan.FromSeconds(6.5));
+            session.UpdateLayerTransform(imgLayer.LayerId, imgLayer.Transform with
+            {
+                PositionX = 1100,
+                PositionY = 640,
+                ScaleX = 85.5,
+                ScaleY = 90.0,
+                Rotation = -12.5,
+                AnchorPointX = 15.0,
+                AnchorPointY = -10.0
+            });
+            session.SetLayerOpacity(imgLayer.LayerId, 76.5);
+
+            var crop = new CropRect(0.1, 0.05, 0.85, 0.95);
+            session.UpdateLayerCrop(imgLayer.LayerId, crop, CropAspectPreset.Free);
+
+            var kf0 = session.AddOrUpdateKeyframe(imgLayer.LayerId, AnimatedPropertyType.PositionX, 0, 400.0, KeyframeInterpolation.Bezier);
+            session.UpdateKeyframeInterpolation(
+                imgLayer.LayerId,
+                AnimatedPropertyType.PositionX,
+                kf0.KeyframeId,
+                KeyframeInterpolation.Bezier,
+                new BezierHandle(0.6, 0.9),
+                new BezierHandle(0.3, 0.1));
+            session.AddOrUpdateKeyframe(imgLayer.LayerId, AnimatedPropertyType.PositionX, 60, 1400.0, KeyframeInterpolation.EaseInOut);
+
+            var blur = session.AddEffect(imgLayer.LayerId, BuiltInEffectTypes.GaussianBlur)!;
+            session.AddOrUpdateEffectKeyframe(imgLayer.LayerId, blur.EffectId, "radius", 0, 8.0);
+            session.AddOrUpdateEffectKeyframe(imgLayer.LayerId, blur.EffectId, "radius", 60, 32.0);
+
+            var glow = session.AddEffect(imgLayer.LayerId, BuiltInEffectTypes.Glow)!;
+            session.SetEffectParameterColor(imgLayer.LayerId, glow.EffectId, "color", "#3BB273");
+            session.SetEffectEnabled(imgLayer.LayerId, glow.EffectId, false);
+
+            // Text layer with custom text content and locked flag
+            var textLayer = session.AddLayer(LayerType.Text, "Headline");
+            session.SetLayerText(textLayer.LayerId, "Stabilized Studio");
+            session.SetLayerVisibility(textLayer.LayerId, false);
+            session.SetLayerLocked(textLayer.LayerId, true);
+
+            // Locked layer guards prevent accidental deletion, rename, transform, or text edits
+            Assert.False(session.RemoveLayer(textLayer.LayerId));
+            session.RenameLayer(textLayer.LayerId, "ShouldNotRename");
+            Assert.Equal("Headline", textLayer.Name);
+            session.SetLayerText(textLayer.LayerId, "ShouldNotChange");
+            Assert.Equal("Stabilized Studio", textLayer.TextContent);
+
+            var saveResult = await session.SaveProjectAsAsync(tempProjectFile);
+            Assert.True(saveResult.IsSuccess);
+
+            var reopened = CreateSession(out _, out _);
+            var openResult = await reopened.OpenProjectAsync(tempProjectFile);
+            Assert.True(openResult.IsSuccess, openResult.ErrorMessage);
+
+            Assert.Equal(2, reopened.CurrentProject.Compositions.Count);
+            Assert.Equal(comp2.CompositionId, reopened.CurrentProject.ActiveCompositionId);
+            Assert.Single(reopened.CurrentProject.MediaAssets);
+            Assert.Equal(mediaAsset.AssetId, reopened.CurrentProject.MediaAssets[0].AssetId);
+
+            var restoredImg = reopened.ActiveComposition!.FindLayer(imgLayer.LayerId)!;
+            Assert.Equal(BlendMode.Screen, restoredImg.BlendMode);
+            Assert.Equal("#4389D8", restoredImg.LabelColorHex);
+            Assert.Equal(1.5, restoredImg.StartTime.TotalSeconds, 3);
+            Assert.Equal(6.5, restoredImg.Duration.TotalSeconds, 3);
+            Assert.Equal(85.5, restoredImg.Transform.ScaleX, 2);
+            Assert.Equal(-12.5, restoredImg.Transform.Rotation, 2);
+            Assert.Equal(15.0, restoredImg.Transform.AnchorPointX, 2);
+            Assert.Equal(76.5, restoredImg.Opacity, 2);
+            Assert.Equal(crop, restoredImg.Crop);
+            Assert.Equal(CropAspectPreset.Free, restoredImg.CropAspectPreset);
+
+            var restoredPosProp = restoredImg.GetAnimatedProperty(AnimatedPropertyType.PositionX)!;
+            Assert.Equal(2, restoredPosProp.Keyframes.Count);
+            Assert.Equal(KeyframeInterpolation.Bezier, restoredPosProp.Keyframes[0].Interpolation);
+            Assert.Equal(0.3, restoredPosProp.Keyframes[0].OutHandle!.X, 3);
+
+            Assert.Equal(2, restoredImg.Effects.Count);
+            Assert.Equal(20.0, restoredImg.Effects[0].EvaluateNumeric("radius", 30), 2);
+            Assert.False(restoredImg.Effects[1].IsEnabled);
+            Assert.Equal("#3BB273", restoredImg.Effects[1].GetColorHex("color"));
+
+            var restoredText = reopened.ActiveComposition.FindLayer(textLayer.LayerId)!;
+            Assert.Equal("Stabilized Studio", restoredText.TextContent);
+            Assert.False(restoredText.IsVisible);
+            Assert.True(restoredText.IsLocked);
+
+            // Malformed JSON edge cases fail gracefully instead of throwing unhandled exceptions
+            var dupLayerJson = """
+                {
+                  "formatVersion": 1,
+                  "projectId": "11111111-1111-1111-1111-111111111111",
+                  "name": "DupTest",
+                  "compositions": [{
+                    "compositionId": "22222222-2222-2222-2222-222222222222",
+                    "name": "Main",
+                    "width": 1920,
+                    "height": 1080,
+                    "frameRate": 30,
+                    "durationSeconds": 10,
+                    "layers": [
+                      { "layerId": "33333333-3333-3333-3333-333333333333", "name": "A", "layerType": "Solid", "durationSeconds": 5 },
+                      { "layerId": "33333333-3333-3333-3333-333333333333", "name": "B", "layerType": "Solid", "durationSeconds": 5 }
+                    ]
+                  }]
+                }
+                """;
+            var dupRes = serializer.Deserialize(dupLayerJson);
+            Assert.False(dupRes.IsSuccess);
+            Assert.Null(dupRes.Project);
+        }
+        finally
+        {
+            if (File.Exists(fakeMediaPath)) File.Delete(fakeMediaPath);
+            if (File.Exists(tempProjectFile)) File.Delete(tempProjectFile);
         }
     }
 }

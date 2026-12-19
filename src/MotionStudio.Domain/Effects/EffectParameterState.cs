@@ -58,13 +58,68 @@ public sealed class EffectParameterState
         => AnimationEvaluator.EvaluateKeyframes(_keyframes, frame, BaseValue);
 
     public Keyframe? FindKeyframe(Guid keyframeId)
-        => _keyframes.FirstOrDefault(k => k.KeyframeId == keyframeId);
+    {
+        for (var i = 0; i < _keyframes.Count; i++)
+        {
+            if (_keyframes[i].KeyframeId == keyframeId)
+            {
+                return _keyframes[i];
+            }
+        }
+
+        return null;
+    }
 
     public Keyframe? FindKeyframeAtFrame(long frame)
-        => _keyframes.FirstOrDefault(k => k.Frame == frame);
+    {
+        var low = 0;
+        var high = _keyframes.Count - 1;
+        while (low <= high)
+        {
+            var mid = low + ((high - low) >> 1);
+            var midFrame = _keyframes[mid].Frame;
+            if (midFrame == frame)
+            {
+                return _keyframes[mid];
+            }
+
+            if (midFrame < frame)
+            {
+                low = mid + 1;
+            }
+            else
+            {
+                high = mid - 1;
+            }
+        }
+
+        return null;
+    }
 
     public bool HasDuplicateAtFrame(long frame, Guid? excludeKeyframeId = null)
-        => _keyframes.Any(k => k.Frame == frame && k.KeyframeId != excludeKeyframeId);
+    {
+        var existing = FindKeyframeAtFrame(frame);
+        if (existing is null)
+        {
+            return false;
+        }
+
+        if (!excludeKeyframeId.HasValue || existing.KeyframeId != excludeKeyframeId.Value)
+        {
+            return true;
+        }
+
+        for (var i = 0; i < _keyframes.Count; i++)
+        {
+            var kf = _keyframes[i];
+            if (kf.Frame == frame && kf.KeyframeId != excludeKeyframeId.Value)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     public Keyframe AddOrUpdateKeyframe(
         long frame,

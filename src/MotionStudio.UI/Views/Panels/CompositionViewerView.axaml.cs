@@ -43,6 +43,27 @@ public partial class CompositionViewerView : UserControl
             }
         };
 
+        ViewportHost.ZoomAtPointRequested += (_, args) =>
+        {
+            if (DataContext is CompositionViewerViewModel vm)
+            {
+                vm.ZoomAtContainerPoint(args.ScaleDelta, args.ContainerCursorPoint, args.ContainerSize, args.SnapToQuarterStep);
+            }
+        };
+
+        ViewportHost.PanDeltaRequested += (_, args) =>
+        {
+            if (DataContext is CompositionViewerViewModel vm)
+            {
+                if (args.ViaSpaceHold)
+                {
+                    vm.DidPanDuringSpaceHold = true;
+                }
+
+                vm.PanBy(args.Delta.X, args.Delta.Y, args.ContainerSize);
+            }
+        };
+
         ViewportHost.ProjectItemDropped += (_, args) =>
         {
             try

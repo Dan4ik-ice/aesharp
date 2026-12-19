@@ -62,6 +62,7 @@ internal sealed class LayerDto
     public Guid? MediaAssetId { get; set; }
     public string? LabelColorHex { get; set; }
     public string? TextContent { get; set; }
+    public TextStyleDto? TextStyle { get; set; }
     public CropRectDto? Crop { get; set; }
     public List<AnimatedPropertyDto> AnimatedProperties { get; set; } = [];
     public List<EffectInstanceDto> Effects { get; set; } = [];
@@ -99,6 +100,7 @@ internal sealed class KeyframeDto
     public KeyframeInterpolation Interpolation { get; set; }
     public BezierHandleDto? InHandle { get; set; }
     public BezierHandleDto? OutHandle { get; set; }
+    public TangentMode? TangentMode { get; set; }
 }
 
 internal sealed class BezierHandleDto
@@ -125,6 +127,46 @@ internal sealed class CropRectDto
     public double Right { get; set; } = 1.0;
     public double Bottom { get; set; } = 1.0;
     public CropAspectPreset AspectPreset { get; set; } = CropAspectPreset.Original;
+}
+
+internal sealed class TextStyleDto
+{
+    public string? FontFamily { get; set; }
+    public double? FontSize { get; set; }
+    public bool? IsBold { get; set; }
+    public bool? IsItalic { get; set; }
+    public TextHorizontalAlignment? Alignment { get; set; }
+    public double? LetterSpacing { get; set; }
+    public double? LineHeight { get; set; }
+    public string? TextColorHex { get; set; }
+
+    public bool? StrokeEnabled { get; set; }
+    public string? StrokeColorHex { get; set; }
+    public double? StrokeThickness { get; set; }
+
+    public bool? ShadowEnabled { get; set; }
+    public string? ShadowColorHex { get; set; }
+    public double? ShadowOpacity { get; set; }
+    public double? ShadowBlurRadius { get; set; }
+    public double? ShadowOffsetX { get; set; }
+    public double? ShadowOffsetY { get; set; }
+
+    public bool? GlowEnabled { get; set; }
+    public string? GlowColorHex { get; set; }
+    public double? GlowRadius { get; set; }
+    public double? GlowIntensity { get; set; }
+
+    public bool? BackgroundEnabled { get; set; }
+    public string? BackgroundColorHex { get; set; }
+    public double? BackgroundOpacity { get; set; }
+    public double? BackgroundPaddingX { get; set; }
+    public double? BackgroundPaddingY { get; set; }
+    public double? BackgroundCornerRadius { get; set; }
+
+    public bool? GradientEnabled { get; set; }
+    public string? GradientStartColorHex { get; set; }
+    public string? GradientEndColorHex { get; set; }
+    public double? GradientAngle { get; set; }
 }
 
 internal sealed class ProjectItemDto

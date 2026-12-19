@@ -31,4 +31,14 @@ public static class BuiltInEffectTypes
     public const string Invert = "invert";
     public const string Vignette = "vignette";
     public const string Sharpen = "sharpen";
+
+    // Popular AE & CapCut GPU visual effects
+    public const string ChromaticAberration = "chromatic_aberration";
+    public const string Glitch = "glitch";
+    public const string DirectionalBlur = "directional_blur";
+    public const string RadialBlur = "radial_blur";
+    public const string VhsRetro = "vhs_retro";
+    public const string FilmGrain = "film_grain";
+    public const string Pixelate = "pixelate";
+    public const string CameraShake = "camera_shake";
 }

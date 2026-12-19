@@ -4,6 +4,7 @@ using Avalonia.Threading;
 using Microsoft.Extensions.DependencyInjection;
 using MotionStudio.Application;
 using MotionStudio.Core;
+using MotionStudio.Export;
 using MotionStudio.Media;
 using MotionStudio.Rendering;
 using MotionStudio.UI.Services;
@@ -26,6 +27,7 @@ public partial class App : Avalonia.Application
         var services = new ServiceCollection();
         services.AddMediaEngine();
         services.AddGpuRendering();
+        services.AddExportEngine();
         services.AddApplication();
 
         services.AddSingleton<IStudioStatusService, StudioStatusService>();
@@ -39,6 +41,8 @@ public partial class App : Avalonia.Application
         services.AddSingleton<PropertiesPanelViewModel>();
         services.AddSingleton<EffectsPanelViewModel>();
         services.AddSingleton<CropToolViewModel>();
+        services.AddSingleton<TextPanelViewModel>();
+        services.AddSingleton<ExportDialogViewModel>();
         services.AddSingleton<MainWindowViewModel>();
 
         Services = services.BuildServiceProvider();

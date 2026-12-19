@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>MotionStudio.Export</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\MotionStudio.Core\MotionStudio.Core.csproj" />
+    <ProjectReference Include="..\MotionStudio.Domain\MotionStudio.Domain.csproj" />
+    <ProjectReference Include="..\MotionStudio.Media\MotionStudio.Media.csproj" />
+    <ProjectReference Include="..\MotionStudio.Rendering\MotionStudio.Rendering.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="FFmpeg.AutoGen" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+    <PackageReference Include="NAudio" />
+    <PackageReference Include="SkiaSharp" />
+  </ItemGroup>
+</Project>

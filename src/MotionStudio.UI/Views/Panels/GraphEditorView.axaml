@@ -1,164 +1,434 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:MotionStudio.UI.ViewModels"
+             xmlns:conv="using:MotionStudio.UI.Converters"
              x:Class="MotionStudio.UI.Views.Panels.GraphEditorView"
              x:DataType="vm:GraphEditorViewModel"
              x:Name="GraphRoot">
-  <Grid RowDefinitions="Auto,*" Background="{StaticResource StudioBgCanvasBrush}">
-    <!-- Graph Controls Bar -->
+  <UserControl.Styles>
+    <Style Selector="Button.legend-chip">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="{StaticResource StudioTextMutedBrush}" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="3" />
+      <Setter Property="Padding" Value="6,2" />
+      <Setter Property="FontSize" Value="10" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Button.legend-chip:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource StudioBgControlBrush}" />
+      <Setter Property="Foreground" Value="{StaticResource StudioTextPrimaryBrush}" />
+    </Style>
+    <Style Selector="Button.legend-chip.active /template/ ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource StudioBgSelectedBrush}" />
+      <Setter Property="BorderBrush" Value="{StaticResource StudioBorderBrush}" />
+      <Setter Property="Foreground" Value="{StaticResource StudioTextPrimaryBrush}" />
+    </Style>
+    <Style Selector="Button.legend-chip.active">
+      <Setter Property="Foreground" Value="{StaticResource StudioTextPrimaryBrush}" />
+    </Style>
+  </UserControl.Styles>
+
+  <Grid RowDefinitions="Auto,Auto,*" Background="{StaticResource StudioBgCanvasBrush}">
+    <!-- Row 0: Primary Graph Controls & Quick Easing Presets -->
     <Border Grid.Row="0"
             Background="{StaticResource StudioBgHeaderBrush}"
             BorderBrush="{StaticResource StudioBorderSubtleBrush}"
             BorderThickness="0,0,0,1"
             Padding="10,4">
-      <WrapPanel Orientation="Horizontal">
-        <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,12,0" VerticalAlignment="Center">
-          <TextBlock Text="Curve:" Classes="section-label" />
-          <ComboBox Classes="studio-combo"
-                    Width="112"
-                    ItemsSource="{Binding AvailableProperties}"
-                    SelectedItem="{Binding SelectedProperty}" />
-        </StackPanel>
-
-        <Button Classes="studio-btn"
-                Padding="8,2"
-                Height="24"
-                FontSize="10.5"
-                Margin="0,0,6,0"
-                IsEnabled="{Binding HasSelectedLayer}"
-                Command="{Binding AddKeyframeAtPlayheadCommand}"
-                ToolTip.Tip="Add Keyframe at Current Playhead Frame">
-          <StackPanel Orientation="Horizontal" Spacing="5">
-            <Path Data="{StaticResource IconKeyframe}" Width="9" Height="9" Stretch="Uniform"
-                  Fill="{StaticResource StudioKeyframeBrush}" />
-            <TextBlock Text="Add Keyframe" VerticalAlignment="Center" />
+      <Grid ColumnDefinitions="*,Auto">
+        <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+          <!-- Focus Curve & Keyframe Actions -->
+          <StackPanel Orientation="Horizontal" Spacing="5" Margin="0,0,10,0" VerticalAlignment="Center">
+            <TextBlock Text="Curve:" Classes="section-label" />
+            <ComboBox Classes="studio-combo"
+                      Width="104"
+                      ItemsSource="{Binding AvailableProperties}"
+                      SelectedItem="{Binding SelectedProperty}" />
           </StackPanel>
-        </Button>
 
-        <Button Classes="icon-btn"
-                Margin="0,0,12,0"
-                IsEnabled="{Binding HasSelectedNode}"
-                Command="{Binding DeleteSelectedNodeCommand}"
-                ToolTip.Tip="Delete Selected Graph Keyframe">
-          <Path Data="{StaticResource IconTrash}" Width="11" Height="11" Stretch="Uniform"
-                Stroke="{StaticResource StudioTextSecondaryBrush}" StrokeThickness="1.35" StrokeLineCap="Round" />
-        </Button>
+          <Button Classes="studio-btn"
+                  Padding="7,2"
+                  Height="24"
+                  FontSize="10.5"
+                  Margin="0,0,4,0"
+                  IsEnabled="{Binding CanEditGraph}"
+                  Command="{Binding AddKeyframeAtPlayheadCommand}"
+                  ToolTip.Tip="Add Keyframe at Current Playhead Frame (or double-click curve)">
+            <StackPanel Orientation="Horizontal" Spacing="4">
+              <Path Data="{StaticResource IconKeyframe}" Width="9" Height="9" Stretch="Uniform"
+                    Fill="{StaticResource StudioKeyframeBrush}" />
+              <TextBlock Text="Add" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
 
-        <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,12,0" VerticalAlignment="Center"
-                    IsEnabled="{Binding HasSelectedNode}">
-          <TextBlock Text="Easing:" Classes="section-label" />
-          <ComboBox Classes="studio-combo"
-                    Width="104"
-                    ItemsSource="{Binding InterpolationOptions}"
-                    SelectedItem="{Binding SelectedInterpolation}" />
+          <Button Classes="icon-btn"
+                  Margin="0,0,10,0"
+                  IsEnabled="{Binding CanEditSelectedNodes}"
+                  Command="{Binding DeleteSelectedNodeCommand}"
+                  ToolTip.Tip="Delete Selected Graph Keyframe(s)">
+            <Path Data="{StaticResource IconTrash}" Width="11" Height="11" Stretch="Uniform"
+                  Stroke="{StaticResource StudioTextSecondaryBrush}" StrokeThickness="1.35" StrokeLineCap="Round" />
+          </Button>
+
+          <!-- Quick Easing Presets -->
+          <Border Width="1" Height="16" Background="{StaticResource StudioBorderBrush}" Margin="0,0,8,0" VerticalAlignment="Center" />
+          <StackPanel Orientation="Horizontal" Spacing="2" Margin="0,0,10,0" VerticalAlignment="Center"
+                      IsEnabled="{Binding CanEditSelectedNodes}">
+            <TextBlock Text="Ease:" Classes="section-label" Margin="0,0,4,0" />
+            <Button Classes="chip-btn" Content="Linear" Padding="6,2"
+                    Command="{Binding ApplyEasingPresetCommand}" CommandParameter="Linear"
+                    ToolTip.Tip="Linear interpolation (constant speed)" />
+            <Button Classes="chip-btn" Content="Easy Ease" Padding="6,2"
+                    Command="{Binding ApplyEasingPresetCommand}" CommandParameter="EasyEase"
+                    ToolTip.Tip="Smooth Bezier Easy Ease S-curve with draggable tangents" />
+            <Button Classes="chip-btn" Content="Ease In" Padding="6,2"
+                    Command="{Binding ApplyEasingPresetCommand}" CommandParameter="EaseIn"
+                    ToolTip.Tip="Gradual acceleration out of keyframe" />
+            <Button Classes="chip-btn" Content="Ease Out" Padding="6,2"
+                    Command="{Binding ApplyEasingPresetCommand}" CommandParameter="EaseOut"
+                    ToolTip.Tip="Smooth deceleration into next keyframe" />
+            <Button Classes="chip-btn" Content="Hold" Padding="6,2"
+                    Command="{Binding ApplyEasingPresetCommand}" CommandParameter="Hold"
+                    ToolTip.Tip="Hold value constant until next keyframe (step curve)" />
+          </StackPanel>
+
+          <!-- Tangent Mode Toggle (Unified vs Broken) -->
+          <Border Width="1" Height="16" Background="{StaticResource StudioBorderBrush}" Margin="0,0,8,0" VerticalAlignment="Center" />
+          <StackPanel Orientation="Horizontal" Spacing="4" Margin="0,0,10,0" VerticalAlignment="Center"
+                      IsEnabled="{Binding CanEditSelectedNodes}">
+            <Button Classes="chip-btn"
+                    Classes.active="{Binding IsBrokenTangents}"
+                    Command="{Binding ToggleTangentModeCommand}"
+                    ToolTip.Tip="Toggle Unified (mirrored) vs Broken (independent) Bezier handles. Hold Shift or Alt while dragging a handle to break temporarily.">
+              <StackPanel Orientation="Horizontal" Spacing="4">
+                <Path Data="{StaticResource IconLink}" Width="10" Height="10" Stretch="Uniform"
+                      Stroke="{StaticResource StudioTextSecondaryBrush}" StrokeThickness="1.35" />
+                <TextBlock Text="{Binding TangentModeLabel}" FontSize="10.5" />
+              </StackPanel>
+            </Button>
+          </StackPanel>
+
+          <!-- Fine Numeric Bezier Handles -->
+          <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center"
+                      IsVisible="{Binding IsBezierSelected}"
+                      IsEnabled="{Binding CanEditSelectedNodes}">
+            <TextBlock Text="Out:" Classes="section-label" />
+            <NumericUpDown Classes="studio-num" Width="52" Value="{Binding OutHandleX, Mode=TwoWay}" Minimum="0" Maximum="1" Increment="0.05" FormatString="0.00" />
+            <NumericUpDown Classes="studio-num" Width="52" Value="{Binding OutHandleY, Mode=TwoWay}" Minimum="-2" Maximum="3" Increment="0.05" FormatString="0.00" />
+            <TextBlock Text="In:" Classes="section-label" Margin="4,0,0,0" />
+            <NumericUpDown Classes="studio-num" Width="52" Value="{Binding InHandleX, Mode=TwoWay}" Minimum="0" Maximum="1" Increment="0.05" FormatString="0.00" />
+            <NumericUpDown Classes="studio-num" Width="52" Value="{Binding InHandleY, Mode=TwoWay}" Minimum="-2" Maximum="3" Increment="0.05" FormatString="0.00" />
+          </StackPanel>
+        </WrapPanel>
+
+        <!-- Right Status / Lock Indicator -->
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+          <Border IsVisible="{Binding IsSelectedLayerLocked}"
+                  Background="{StaticResource StudioDangerSoftBrush}"
+                  CornerRadius="3"
+                  Padding="6,1">
+            <TextBlock Text="Locked" FontSize="10" FontWeight="SemiBold"
+                       Foreground="{StaticResource StudioDangerBrush}" />
+          </Border>
+          <TextBlock Text="{Binding SelectionSummaryText}"
+                     FontSize="10.5"
+                     Foreground="{StaticResource StudioTextMutedBrush}"
+                     VerticalAlignment="Center" />
         </StackPanel>
-
-        <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center"
-                    IsVisible="{Binding IsBezierSelected}"
-                    IsEnabled="{Binding HasSelectedNode}">
-          <TextBlock Text="Out:" Classes="section-label" />
-          <NumericUpDown Classes="studio-num" Width="56" Value="{Binding OutHandleX, Mode=TwoWay}" Minimum="0" Maximum="1" Increment="0.05" FormatString="0.00" />
-          <NumericUpDown Classes="studio-num" Width="56" Value="{Binding OutHandleY, Mode=TwoWay}" Minimum="-2" Maximum="2" Increment="0.05" FormatString="0.00" />
-          <TextBlock Text="In:" Classes="section-label" Margin="6,0,0,0" />
-          <NumericUpDown Classes="studio-num" Width="56" Value="{Binding InHandleX, Mode=TwoWay}" Minimum="0" Maximum="1" Increment="0.05" FormatString="0.00" />
-          <NumericUpDown Classes="studio-num" Width="56" Value="{Binding InHandleY, Mode=TwoWay}" Minimum="-2" Maximum="2" Increment="0.05" FormatString="0.00" />
-        </StackPanel>
-      </WrapPanel>
+      </Grid>
     </Border>
 
-    <!-- Curve & Keyframe Nodes Canvas -->
-    <ScrollViewer Grid.Row="1"
-                  HorizontalScrollBarVisibility="Auto"
-                  VerticalScrollBarVisibility="Auto">
-      <Grid ColumnDefinitions="Auto,*" Margin="10">
-        <!-- Y-Axis Min / Max Labels -->
-        <Grid Grid.Column="0" RowDefinitions="Auto,*,Auto" Width="46" Margin="0,4,8,4">
-          <TextBlock Grid.Row="0" Text="{Binding MaxValueLabel}" Classes="tabular-readout" FontSize="10" Foreground="{StaticResource StudioTextMutedBrush}" HorizontalAlignment="Right" />
-          <TextBlock Grid.Row="2" Text="{Binding MinValueLabel}" Classes="tabular-readout" FontSize="10" Foreground="{StaticResource StudioTextMutedBrush}" HorizontalAlignment="Right" />
-        </Grid>
+    <!-- Row 1: Compact Multi-Property Overlay Visibility Legend & Zoom Controls -->
+    <Border Grid.Row="1"
+            Background="{StaticResource StudioBgPanelBrush}"
+            BorderBrush="{StaticResource StudioBorderSubtleBrush}"
+            BorderThickness="0,0,0,1"
+            Padding="10,3">
+      <Grid ColumnDefinitions="Auto,*,Auto">
+        <TextBlock Text="OVERLAY" Classes="section-heading" Margin="0,0,8,0" />
+        <ItemsControl Grid.Column="1" ItemsSource="{Binding PropertyLegend}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <WrapPanel Orientation="Horizontal" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:GraphPropertySeriesItem">
+              <Button Classes="legend-chip"
+                      Classes.active="{Binding IsVisible}"
+                      Margin="0,0,4,0"
+                      Command="{Binding #GraphRoot.((vm:GraphEditorViewModel)DataContext).TogglePropertyVisibilityCommand}"
+                      CommandParameter="{Binding}"
+                      ToolTip.Tip="{Binding ToolTipText}">
+                <StackPanel Orientation="Horizontal" Spacing="5">
+                  <Ellipse Width="7" Height="7"
+                           Fill="{Binding ColorHex, Converter={x:Static conv:HexToBrushConverter.Instance}}"
+                           VerticalAlignment="Center" />
+                  <TextBlock Text="{Binding BadgeText}" VerticalAlignment="Center" />
+                </StackPanel>
+              </Button>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
 
-        <Border Grid.Column="1"
-                BorderBrush="{StaticResource StudioBorderSubtleBrush}"
-                BorderThickness="1"
-                CornerRadius="4"
-                ClipToBounds="True">
-          <Grid x:Name="GraphCanvasSurface"
-                Width="{Binding CanvasWidth}"
-                Height="{Binding CanvasHeight}"
-                Background="{StaticResource StudioBgInputBrush}"
-                PointerMoved="OnCanvasPointerMoved"
-                PointerReleased="OnCanvasPointerReleased"
-                PointerCaptureLost="OnCanvasPointerCaptureLost">
-            <!-- Subtle Horizontal Guide Gridlines -->
-            <Grid RowDefinitions="*,*,*,*" IsHitTestVisible="False">
-              <Border Grid.Row="0" BorderBrush="#1E1E24" BorderThickness="0,0,0,1" />
-              <Border Grid.Row="1" BorderBrush="#26262E" BorderThickness="0,0,0,1" />
-              <Border Grid.Row="2" BorderBrush="#1E1E24" BorderThickness="0,0,0,1" />
-            </Grid>
+        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+          <Button Classes="chip-btn"
+                  Content="All Animated"
+                  FontSize="10"
+                  Padding="6,1"
+                  IsEnabled="{Binding HasSelectedLayer}"
+                  Command="{Binding ShowAllAnimatedPropertiesCommand}"
+                  ToolTip.Tip="Overlay all animated properties on the selected layer" />
+          <Border Width="1" Height="12" Background="{StaticResource StudioBorderBrush}" VerticalAlignment="Center" />
+          <TextBlock Text="{Binding ZoomLabel}"
+                     Classes="tabular-readout"
+                     FontSize="10"
+                     Foreground="{StaticResource StudioTextMutedBrush}"
+                     ToolTip.Tip="Mouse Wheel to zoom horizontally · Shift+Wheel to zoom vertically · Middle/Right-drag to pan" />
+          <Button Classes="chip-btn"
+                  Content="Fit"
+                  FontSize="10"
+                  Padding="6,1"
+                  IsVisible="{Binding IsViewTransformed}"
+                  Command="{Binding ResetViewCommand}"
+                  ToolTip.Tip="Reset Graph Editor zoom and pan" />
+        </StackPanel>
+      </Grid>
+    </Border>
 
-            <!-- Evaluated Animation Curve -->
-            <Polyline Points="{Binding CurvePoints}"
-                      Stroke="{StaticResource StudioAccentBrush}"
-                      StrokeThickness="2"
-                      IsHitTestVisible="False" />
+    <!-- Row 2: Full-Stretch Interactive Graph Ruler & Curve Canvas (No ScrollViewer swallowing wheel/drag) -->
+    <Grid Grid.Row="2" ColumnDefinitions="Auto,*" RowDefinitions="20,*" Margin="8,6,8,6">
+      <!-- Top-Left Corner Spacer above Y-Axis -->
+      <TextBlock Grid.Row="0" Grid.Column="0"
+                 Text="VAL"
+                 FontSize="9"
+                 Foreground="{StaticResource StudioTextMutedBrush}"
+                 HorizontalAlignment="Right"
+                 VerticalAlignment="Center"
+                 Margin="0,0,8,0" />
 
-            <!-- Playhead Indicator -->
-            <Border Width="1.5"
-                    HorizontalAlignment="Left"
-                    VerticalAlignment="Stretch"
+      <!-- Interactive Time Ruler for Playhead Scrubbing -->
+      <Border Grid.Row="0" Grid.Column="1"
+              BorderBrush="{StaticResource StudioBorderSubtleBrush}"
+              BorderThickness="1,1,1,0"
+              CornerRadius="4,4,0,0"
+              ClipToBounds="True">
+        <Grid x:Name="GraphRulerSurface"
+              Background="{StaticResource StudioBgHeaderBrush}"
+              IsHitTestVisible="True"
+              Cursor="SizeWestEast"
+              PointerPressed="OnRulerPointerPressed"
+              PointerMoved="OnRulerPointerMoved"
+              PointerReleased="OnRulerPointerReleased"
+              PointerCaptureLost="OnRulerPointerCaptureLost"
+              PointerWheelChanged="OnCanvasPointerWheelChanged"
+              ToolTip.Tip="Click or drag ruler to scrub playhead">
+          <!-- Frame Ticks -->
+          <ItemsControl ItemsSource="{Binding RulerTicks}" IsHitTestVisible="False">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <Canvas />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.Styles>
+              <Style Selector="ContentPresenter" x:DataType="vm:GraphRulerTick">
+                <Setter Property="Canvas.Left" Value="{Binding X}" />
+                <Setter Property="Canvas.Top" Value="0" />
+              </Style>
+            </ItemsControl.Styles>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:GraphRulerTick">
+                <StackPanel Orientation="Horizontal" Spacing="3">
+                  <Border Width="1" Height="19" Background="#343940" VerticalAlignment="Bottom" />
+                  <TextBlock Text="{Binding Label}"
+                             Classes="tabular-readout"
+                             FontSize="9.5"
+                             Foreground="{StaticResource StudioTextMutedBrush}"
+                             VerticalAlignment="Center" />
+                </StackPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+
+          <!-- Playhead Cap in Ruler -->
+          <Canvas IsHitTestVisible="False">
+            <Border Width="9"
+                    Height="10"
+                    CornerRadius="2,2,0,0"
                     Background="{StaticResource StudioPlayheadBrush}"
-                    Opacity="0.85"
-                    IsHitTestVisible="False">
+                    Canvas.Top="9">
               <Border.RenderTransform>
                 <TranslateTransform X="{Binding PlayheadX}" />
               </Border.RenderTransform>
+              <Border.Margin>-4.5,0,0,0</Border.Margin>
             </Border>
+          </Canvas>
+        </Grid>
+      </Border>
 
-            <!-- Keyframe Nodes -->
-            <ItemsControl ItemsSource="{Binding Nodes}">
-              <ItemsControl.ItemsPanel>
-                <ItemsPanelTemplate>
-                  <Canvas />
-                </ItemsPanelTemplate>
-              </ItemsControl.ItemsPanel>
-              <ItemsControl.Styles>
-                <Style Selector="ContentPresenter" x:DataType="vm:GraphKeyframeNode">
-                  <Setter Property="Canvas.Left" Value="{Binding X}" />
-                  <Setter Property="Canvas.Top" Value="{Binding Y}" />
-                </Style>
-              </ItemsControl.Styles>
-              <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="vm:GraphKeyframeNode">
-                  <Button Width="16"
-                          Height="16"
-                          Margin="-8,-8,0,0"
-                          Padding="0"
-                          Background="Transparent"
-                          BorderThickness="0"
-                          Cursor="Hand"
-                          ToolTip.Tip="{Binding ToolTipText}"
-                          Command="{Binding #GraphRoot.((vm:GraphEditorViewModel)DataContext).SelectNodeCommand}"
-                          CommandParameter="{Binding}"
-                          PointerPressed="OnNodePointerPressed">
-                    <Grid>
-                      <Ellipse Width="10" Height="10"
-                               Fill="{StaticResource StudioKeyframeBrush}"
-                               Stroke="#101012"
-                               StrokeThickness="1.3"
-                               IsVisible="{Binding !IsSelected}" />
-                      <Ellipse Width="11" Height="11"
-                               Fill="{StaticResource StudioAccentHoverBrush}"
-                               Stroke="#FFFFFF"
-                               StrokeThickness="1.5"
-                               IsVisible="{Binding IsSelected}" />
-                    </Grid>
-                  </Button>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-          </Grid>
-        </Border>
+      <!-- Y-Axis Min / Max Labels -->
+      <Grid Grid.Row="1" Grid.Column="0" RowDefinitions="Auto,*,Auto" Width="46" Margin="0,4,8,4">
+        <TextBlock Grid.Row="0" Text="{Binding MaxValueLabel}" Classes="tabular-readout" FontSize="10"
+                   Foreground="{StaticResource StudioTextMutedBrush}" HorizontalAlignment="Right" />
+        <TextBlock Grid.Row="2" Text="{Binding MinValueLabel}" Classes="tabular-readout" FontSize="10"
+                   Foreground="{StaticResource StudioTextMutedBrush}" HorizontalAlignment="Right" />
       </Grid>
-    </ScrollViewer>
+
+      <!-- Single Authoritative Interactive Graph Canvas Surface -->
+      <Border Grid.Row="1" Grid.Column="1"
+              BorderBrush="{StaticResource StudioBorderSubtleBrush}"
+              BorderThickness="1"
+              CornerRadius="0,0,4,4"
+              ClipToBounds="True">
+        <Grid x:Name="GraphCanvasSurface"
+              Background="{StaticResource StudioBgInputBrush}"
+              IsHitTestVisible="True"
+              Focusable="True"
+              ClipToBounds="True"
+              SizeChanged="OnCanvasSizeChanged"
+              PointerPressed="OnCanvasPointerPressed"
+              PointerMoved="OnCanvasPointerMoved"
+              PointerReleased="OnCanvasPointerReleased"
+              PointerCaptureLost="OnCanvasPointerCaptureLost"
+              PointerWheelChanged="OnCanvasPointerWheelChanged">
+          <!-- Subtle Horizontal Guide Gridlines -->
+          <Grid RowDefinitions="*,*,*,*" IsHitTestVisible="False">
+            <Border Grid.Row="0" BorderBrush="#1E2127" BorderThickness="0,0,0,1" />
+            <Border Grid.Row="1" BorderBrush="#262A32" BorderThickness="0,0,0,1" />
+            <Border Grid.Row="2" BorderBrush="#1E2127" BorderThickness="0,0,0,1" />
+          </Grid>
+
+          <!-- Multi-Property Overlaid Curves (IsHitTestVisible=False; handled cleanly by GraphCanvasSurface) -->
+          <ItemsControl ItemsSource="{Binding Curves}" IsHitTestVisible="False">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <Grid />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:GraphCurveSeries">
+                <Polyline Points="{Binding Points}"
+                          Stroke="{Binding ColorHex, Converter={x:Static conv:HexToBrushConverter.Instance}}"
+                          StrokeThickness="{Binding StrokeThickness}"
+                          Opacity="{Binding CurveOpacity}"
+                          StrokeLineCap="Round"
+                          StrokeJoin="Round" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+
+          <!-- Playhead Vertical Line -->
+          <Border Width="1.5"
+                  HorizontalAlignment="Left"
+                  VerticalAlignment="Stretch"
+                  Background="{StaticResource StudioPlayheadBrush}"
+                  Opacity="0.85"
+                  IsHitTestVisible="False">
+            <Border.RenderTransform>
+              <TranslateTransform X="{Binding PlayheadX}" />
+            </Border.RenderTransform>
+          </Border>
+
+          <!-- Interactive Bezier Tangent Arms (Lines) -->
+          <ItemsControl ItemsSource="{Binding TangentHandles}" IsHitTestVisible="False">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <Canvas />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:GraphTangentHandleNode">
+                <Line StartPoint="{Binding LineStart}"
+                      EndPoint="{Binding LineEnd}"
+                      Stroke="#9AA2AF"
+                      StrokeThickness="1.25"
+                      Opacity="0.9" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+
+          <!-- Bezier Tangent Handle Visuals (Zero negative margin; positioned via HandleVisualLeft/Top) -->
+          <ItemsControl ItemsSource="{Binding TangentHandles}" IsHitTestVisible="False">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <Canvas />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.Styles>
+              <Style Selector="ContentPresenter" x:DataType="vm:GraphTangentHandleNode">
+                <Setter Property="Canvas.Left" Value="{Binding HandleVisualLeft}" />
+                <Setter Property="Canvas.Top" Value="{Binding HandleVisualTop}" />
+              </Style>
+            </ItemsControl.Styles>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:GraphTangentHandleNode">
+                <Grid Width="16" Height="16">
+                  <Ellipse Width="8" Height="8"
+                           Fill="#D8DCE2"
+                           Stroke="#15171A"
+                           StrokeThickness="1.3"
+                           IsVisible="{Binding !IsBroken}" />
+                  <Rectangle Width="7" Height="7"
+                             Fill="{StaticResource StudioKeyframeBrush}"
+                             Stroke="#15171A"
+                             StrokeThickness="1.2"
+                             IsVisible="{Binding IsBroken}">
+                    <Rectangle.RenderTransform>
+                      <RotateTransform Angle="45" />
+                    </Rectangle.RenderTransform>
+                  </Rectangle>
+                </Grid>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+
+          <!-- Keyframe Anchor Visuals (Zero negative margin; positioned via VisualLeft/Top) -->
+          <ItemsControl ItemsSource="{Binding Nodes}" IsHitTestVisible="False">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <Canvas />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.Styles>
+              <Style Selector="ContentPresenter" x:DataType="vm:GraphKeyframeNode">
+                <Setter Property="Canvas.Left" Value="{Binding VisualLeft}" />
+                <Setter Property="Canvas.Top" Value="{Binding VisualTop}" />
+              </Style>
+            </ItemsControl.Styles>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:GraphKeyframeNode">
+                <Grid Width="16" Height="16">
+                  <Ellipse Width="9" Height="9"
+                           Fill="{Binding ColorHex, Converter={x:Static conv:HexToBrushConverter.Instance}}"
+                           Stroke="#121417"
+                           StrokeThickness="1.3"
+                           IsVisible="{Binding !IsSelected}" />
+                  <Ellipse Width="11" Height="11"
+                           Fill="{StaticResource StudioAccentHoverBrush}"
+                           Stroke="#FFFFFF"
+                           StrokeThickness="1.5"
+                           IsVisible="{Binding IsSelected}" />
+                </Grid>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+
+          <!-- Marquee Box-Selection Overlay -->
+          <Canvas IsHitTestVisible="False">
+            <Border IsVisible="{Binding IsBoxSelecting}"
+                    Canvas.Left="{Binding SelectionBoxLeft}"
+                    Canvas.Top="{Binding SelectionBoxTop}"
+                    Width="{Binding SelectionBoxWidth}"
+                    Height="{Binding SelectionBoxHeight}"
+                    Background="#244389D8"
+                    BorderBrush="{StaticResource StudioAccentBrush}"
+                    BorderThickness="1"
+                    CornerRadius="1" />
+          </Canvas>
+        </Grid>
+      </Border>
+    </Grid>
   </Grid>
 </UserControl>

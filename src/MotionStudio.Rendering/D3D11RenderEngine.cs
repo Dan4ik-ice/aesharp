@@ -21,6 +21,8 @@ public sealed class D3D11RenderEngine : IRenderEngine
 {
     private const int DxgiErrorDeviceRemoved = unchecked((int)0x887A0005);
     private const int DxgiErrorDeviceReset = unchecked((int)0x887A0007);
+    private static readonly ID3D11ShaderResourceView[] SingleNullSrv = [null!];
+    private static readonly ID3D11ShaderResourceView[] DualNullSrvs = [null!, null!];
 
     private readonly object _gpuLock = new();
     private readonly object _queueLock = new();
@@ -170,7 +172,7 @@ public sealed class D3D11RenderEngine : IRenderEngine
         GpuRenderedFrame? result;
         lock (_gpuLock)
         {
-            result = RenderFrameLocked(scene, allowDeviceResetRetry: true);
+            result = RenderFrameLocked(scene, allowDeviceResetRetry: true, useReusableReadback: false);
         }
 
         if (result is not null && !_disposed)
@@ -241,7 +243,7 @@ public sealed class D3D11RenderEngine : IRenderEngine
                     GpuRenderedFrame? rendered;
                     lock (_gpuLock)
                     {
-                        rendered = RenderFrameLocked(scene, allowDeviceResetRetry: true);
+                        rendered = RenderFrameLocked(scene, allowDeviceResetRetry: true, useReusableReadback: true);
                     }
 
                     if (rendered is not null && !_disposed && !ct.IsCancellationRequested)
@@ -297,7 +299,10 @@ public sealed class D3D11RenderEngine : IRenderEngine
         return false;
     }
 
-    private GpuRenderedFrame? RenderFrameLocked(RenderSceneSnapshot scene, bool allowDeviceResetRetry)
+    private GpuRenderedFrame? RenderFrameLocked(
+        RenderSceneSnapshot scene,
+        bool allowDeviceResetRetry,
+        bool useReusableReadback)
     {
         if (_disposed || !EnsureInitializedLocked() || _deviceResources is null)
         {
@@ -333,7 +338,7 @@ public sealed class D3D11RenderEngine : IRenderEngine
             }
 
             // 3. Copy composited GPU frame to CPU readback buffer for Avalonia presentation / verification
-            var pixels = _offscreenTarget.CopyToReadbackBuffer(_deviceResources.Context);
+            var pixels = _offscreenTarget.CopyToReadbackBuffer(_deviceResources.Context, useReusableReadback);
             sw.Stop();
 
             if (pixels is null)
@@ -357,7 +362,7 @@ public sealed class D3D11RenderEngine : IRenderEngine
             (ex.HResult == DxgiErrorDeviceRemoved || ex.HResult == DxgiErrorDeviceReset))
         {
             ResetDeviceAfterLostLocked(ex.Message);
-            return RenderFrameLocked(scene, allowDeviceResetRetry: false);
+            return RenderFrameLocked(scene, allowDeviceResetRetry: false, useReusableReadback: useReusableReadback);
         }
         catch (Exception ex)
         {
@@ -378,37 +383,46 @@ public sealed class D3D11RenderEngine : IRenderEngine
         ctx.OMSetRenderTargets(rtv);
         ctx.RSSetViewport(new Viewport(0, 0, targetW, targetH, 0.0f, 1.0f));
         ctx.RSSetState(gpu.NoCullRasterizerState);
-        ctx.ClearRenderTargetView(rtv, new Color4(0.086f, 0.094f, 0.114f, 1.0f));
 
         ctx.IASetInputLayout(gpu.QuadInputLayout);
         ctx.IASetPrimitiveTopology(PrimitiveTopology.TriangleList);
         ctx.IASetVertexBuffer(0, gpu.QuadVertexBuffer, (uint)Unsafe.SizeOf<D3D11Shaders.QuadVertex>(), 0);
         ctx.IASetIndexBuffer(gpu.QuadIndexBuffer, Format.R16_UInt, 0);
 
-        // Pass 1: GPU Background (transparency checkerboard or neutral studio matte)
-        var bgConstants = new D3D11Shaders.BackgroundConstants
+        if (scene.TransparentBackground)
         {
-            TargetWidth = targetW,
-            TargetHeight = targetH,
-            ShowCheckerboard = scene.ShowCheckerboard ? 1.0f : 0.0f,
-            CheckerSizePx = 10.0f,
-            ColorA_R = 0.145f,
-            ColorA_G = 0.161f,
-            ColorA_B = 0.184f,
-            ColorA_A = 1.0f,
-            ColorB_R = 0.094f,
-            ColorB_G = 0.106f,
-            ColorB_B = 0.122f,
-            ColorB_A = 1.0f
-        };
-        WriteConstantBuffer(ctx, gpu.BackgroundConstantBuffer, bgConstants);
+            // Transparent alpha background for PNG Sequence RGBA exports
+            ctx.ClearRenderTargetView(rtv, new Color4(0.0f, 0.0f, 0.0f, 0.0f));
+        }
+        else
+        {
+            ctx.ClearRenderTargetView(rtv, new Color4(0.086f, 0.094f, 0.114f, 1.0f));
 
-        ctx.OMSetBlendState(gpu.OpaqueBlendState);
-        ctx.VSSetShader(gpu.BackgroundVertexShader);
-        ctx.PSSetShader(gpu.BackgroundPixelShader);
-        ctx.VSSetConstantBuffer(0, gpu.BackgroundConstantBuffer);
-        ctx.PSSetConstantBuffer(0, gpu.BackgroundConstantBuffer);
-        ctx.DrawIndexed(6, 0, 0);
+            // Pass 1: GPU Background (transparency checkerboard or neutral studio matte)
+            var bgConstants = new D3D11Shaders.BackgroundConstants
+            {
+                TargetWidth = targetW,
+                TargetHeight = targetH,
+                ShowCheckerboard = scene.ShowCheckerboard ? 1.0f : 0.0f,
+                CheckerSizePx = 10.0f,
+                ColorA_R = 0.145f,
+                ColorA_G = 0.161f,
+                ColorA_B = 0.184f,
+                ColorA_A = 1.0f,
+                ColorB_R = 0.094f,
+                ColorB_G = 0.106f,
+                ColorB_B = 0.122f,
+                ColorB_A = 1.0f
+            };
+            WriteConstantBuffer(ctx, gpu.BackgroundConstantBuffer, bgConstants);
+
+            ctx.OMSetBlendState(gpu.OpaqueBlendState);
+            ctx.VSSetShader(gpu.BackgroundVertexShader);
+            ctx.PSSetShader(gpu.BackgroundPixelShader);
+            ctx.VSSetConstantBuffer(0, gpu.BackgroundConstantBuffer);
+            ctx.PSSetConstantBuffer(0, gpu.BackgroundConstantBuffer);
+            ctx.DrawIndexed(6, 0, 0);
+        }
 
         // Pass 2: Composite all visible layers bottom-to-top with premultiplied alpha blending
         ctx.OMSetBlendState(gpu.PremultipliedAlphaBlendState);
@@ -426,8 +440,32 @@ public sealed class D3D11RenderEngine : IRenderEngine
                 continue;
             }
 
+            // Adjustment / Effect Layer: runs its HLSL effect chain across the composited result of all layers below it
+            if (layer.LayerType == LayerType.Effect)
+            {
+                if (layer.Effects is { Count: > 0 } &&
+                    _effectPool.EnsureSize(gpu.Device, targetW, targetH) &&
+                    _effectPool.Ping is not null &&
+                    _effectPool.Pong is not null &&
+                    _effectPool.Aux is not null)
+                {
+                    ExecuteAdjustmentLayerEffectChainLocked(
+                        gpu,
+                        rtv,
+                        layer,
+                        scene.Channel,
+                        scene.FrameNumber,
+                        compW,
+                        targetW,
+                        targetH);
+                }
+                continue;
+            }
+
             ID3D11ShaderResourceView? srv = null;
             float layerMode = 0.0f; // 0 = Solid/Shape, 1 = Textured, 2 = Missing media
+            var renderQuadWidth = (float)Math.Max(1.0, layer.BaseWidth);
+            var renderQuadHeight = (float)Math.Max(1.0, layer.BaseHeight);
 
             if (layer.IsMissingMedia)
             {
@@ -435,8 +473,11 @@ public sealed class D3D11RenderEngine : IRenderEngine
             }
             else if (layer.LayerType == LayerType.Text)
             {
-                var texW = Math.Clamp((int)Math.Round(layer.BaseWidth), 64, 2048);
-                var texH = Math.Clamp((int)Math.Round(layer.BaseHeight), 32, 1024);
+                // Auto-measure exact full glyph + style bounds and symmetrically expand by outer Glow/Shadow
+                // padding so text is NEVER clipped and glyphs stay at 1:1 font size.
+                var layout = D3D11TextRasterizer.MeasureTextLayout(layer.TextContent ?? string.Empty, layer.TextStyle);
+                var texW = layout.TextureWidth;
+                var texH = layout.TextureHeight;
                 srv = _textureCache.GetOrUpdateTextTexture(
                     gpu.Device,
                     ctx,
@@ -444,8 +485,11 @@ public sealed class D3D11RenderEngine : IRenderEngine
                     layer.TextContent ?? string.Empty,
                     texW,
                     texH,
-                    layer.FillColor);
+                    layer.FillColor,
+                    layer.TextStyle);
                 layerMode = srv is not null ? 1.0f : 0.0f;
+                renderQuadWidth = texW;
+                renderQuadHeight = texH;
             }
             else if (layer.LayerType is LayerType.Image or LayerType.Video)
             {
@@ -479,8 +523,8 @@ public sealed class D3D11RenderEngine : IRenderEngine
                 CompHeight = compH,
                 PositionX = (float)layer.PositionX,
                 PositionY = (float)layer.PositionY,
-                LayerWidth = (float)Math.Max(1.0, layer.BaseWidth),
-                LayerHeight = (float)Math.Max(1.0, layer.BaseHeight),
+                LayerWidth = renderQuadWidth,
+                LayerHeight = renderQuadHeight,
                 ScaleX = (float)(layer.ScaleX / 100.0),
                 ScaleY = (float)(layer.ScaleY / 100.0),
                 RotationRadians = (float)(layer.RotationDegrees * (Math.PI / 180.0)),
@@ -520,7 +564,7 @@ public sealed class D3D11RenderEngine : IRenderEngine
                 }
                 else
                 {
-                    ctx.PSSetShaderResources(0, [null!]);
+                    ctx.PSSetShaderResources(0, SingleNullSrv);
                 }
                 ctx.DrawIndexed(6, 0, 0);
             }
@@ -533,6 +577,7 @@ public sealed class D3D11RenderEngine : IRenderEngine
                     in constants,
                     srv,
                     scene.Channel,
+                    scene.FrameNumber,
                     compW,
                     targetW,
                     targetH);
@@ -540,7 +585,7 @@ public sealed class D3D11RenderEngine : IRenderEngine
         }
 
         // Unbind SRVs and RTV cleanly after pass
-        ctx.PSSetShaderResources(0, [null!, null!]);
+        ctx.PSSetShaderResources(0, DualNullSrvs);
         ctx.OMSetRenderTargets(0, Array.Empty<ID3D11RenderTargetView>());
     }
 
@@ -551,6 +596,7 @@ public sealed class D3D11RenderEngine : IRenderEngine
         in D3D11Shaders.LayerConstants layerConstants,
         ID3D11ShaderResourceView? layerSrv,
         RenderColorChannel channel,
+        long frameNumber,
         float compWidth,
         int targetW,
         int targetH)
@@ -561,7 +607,7 @@ public sealed class D3D11RenderEngine : IRenderEngine
         var aux = _effectPool.Aux!;
 
         // 1. Render isolated transformed layer into 'current' cleared to transparent (0,0,0,0)
-        ctx.PSSetShaderResources(0, [null!, null!]);
+        ctx.PSSetShaderResources(0, DualNullSrvs);
         ctx.OMSetRenderTargets(current.Rtv);
         ctx.ClearRenderTargetView(current.Rtv, new Color4(0f, 0f, 0f, 0f));
         ctx.OMSetBlendState(gpu.PremultipliedAlphaBlendState);
@@ -578,11 +624,130 @@ public sealed class D3D11RenderEngine : IRenderEngine
         }
         else
         {
-            ctx.PSSetShaderResources(0, [null!]);
+            ctx.PSSetShaderResources(0, SingleNullSrv);
         }
         ctx.DrawIndexed(6, 0, 0);
 
-        // 2. Execute each GPU effect in order using fullscreen quad passes (BackgroundVertexShader)
+        // 2. Execute each GPU effect in order using fullscreen quad passes
+        var texelW = 1.0f / Math.Max(1, targetW);
+        var texelH = 1.0f / Math.Max(1, targetH);
+        current = RunEffectChainPassesLocked(
+            gpu,
+            layer.Effects!,
+            current,
+            scratch,
+            aux,
+            frameNumber,
+            compWidth,
+            targetW,
+            targetH);
+
+        // 3. Present final processed layer ('current') onto main composition RTV with premultiplied alpha blending
+        ctx.PSSetShaderResources(0, DualNullSrvs);
+        ctx.OMSetRenderTargets(mainRtv);
+        ctx.OMSetBlendState(gpu.PremultipliedAlphaBlendState);
+        ctx.VSSetShader(gpu.BackgroundVertexShader);
+        ctx.PSSetShader(gpu.FinalEffectPresentPixelShader);
+        ctx.PSSetSampler(0, gpu.LinearClampSampler);
+
+        var presentConstants = new D3D11EffectShaders.EffectConstants
+        {
+            TexelWidth = texelW,
+            TexelHeight = texelH,
+            Opacity = (float)Math.Clamp(layer.OpacityNormalized, 0.0, 1.0),
+            ChannelMode = (float)(int)channel
+        };
+        WriteConstantBuffer(ctx, gpu.EffectConstantBuffer, presentConstants);
+        ctx.PSSetConstantBuffer(0, gpu.EffectConstantBuffer);
+        ctx.PSSetShaderResource(0, current.Srv);
+        ctx.DrawIndexed(6, 0, 0);
+
+        // Restore default layer pipeline state for subsequent layers
+        ctx.PSSetShaderResources(0, DualNullSrvs);
+        ctx.VSSetShader(gpu.LayerVertexShader);
+        ctx.PSSetShader(gpu.LayerPixelShader);
+    }
+
+    private void ExecuteAdjustmentLayerEffectChainLocked(
+        D3D11DeviceResources gpu,
+        ID3D11RenderTargetView mainRtv,
+        RenderLayerCommand layer,
+        RenderColorChannel channel,
+        long frameNumber,
+        float compWidth,
+        int targetW,
+        int targetH)
+    {
+        var ctx = gpu.Context;
+        var current = _effectPool.Ping!;
+        var scratch = _effectPool.Pong!;
+        var aux = _effectPool.Aux!;
+
+        // 1. Copy the composited scene rendered below this Effect Layer into 'current'
+        ctx.PSSetShaderResources(0, DualNullSrvs);
+        ctx.OMSetRenderTargets(0, Array.Empty<ID3D11RenderTargetView>());
+        using (var mainResource = mainRtv.Resource)
+        {
+            ctx.CopyResource(current.Texture, mainResource);
+        }
+
+        // 2. Run the Effect Layer's HLSL effect chain across the composited buffer
+        current = RunEffectChainPassesLocked(
+            gpu,
+            layer.Effects!,
+            current,
+            scratch,
+            aux,
+            frameNumber,
+            compWidth,
+            targetW,
+            targetH);
+
+        // 3. Present processed composited result back onto mainRtv
+        var texelW = 1.0f / Math.Max(1, targetW);
+        var texelH = 1.0f / Math.Max(1, targetH);
+        var opacity = (float)Math.Clamp(layer.OpacityNormalized, 0.0, 1.0);
+
+        ctx.PSSetShaderResources(0, DualNullSrvs);
+        ctx.OMSetRenderTargets(mainRtv);
+        // Full opacity replaces underlying pixels cleanly (no ghosting on blur/shake/glitch);
+        // partial opacity blends the effected result smoothly over the underlying composition.
+        ctx.OMSetBlendState(opacity >= 0.999f ? gpu.OpaqueBlendState : gpu.PremultipliedAlphaBlendState);
+        ctx.VSSetShader(gpu.BackgroundVertexShader);
+        ctx.PSSetShader(gpu.FinalEffectPresentPixelShader);
+        ctx.PSSetSampler(0, gpu.LinearClampSampler);
+
+        var presentConstants = new D3D11EffectShaders.EffectConstants
+        {
+            TexelWidth = texelW,
+            TexelHeight = texelH,
+            Opacity = opacity,
+            ChannelMode = (float)(int)channel
+        };
+        WriteConstantBuffer(ctx, gpu.EffectConstantBuffer, presentConstants);
+        ctx.PSSetConstantBuffer(0, gpu.EffectConstantBuffer);
+        ctx.PSSetShaderResource(0, current.Srv);
+        ctx.DrawIndexed(6, 0, 0);
+
+        // Restore default layer pipeline state for any layers rendered ABOVE this Effect Layer
+        ctx.PSSetShaderResources(0, DualNullSrvs);
+        ctx.OMSetBlendState(gpu.PremultipliedAlphaBlendState);
+        ctx.VSSetShader(gpu.LayerVertexShader);
+        ctx.PSSetShader(gpu.LayerPixelShader);
+    }
+
+    private D3D11EffectPingPongPool.GpuEffectSurface RunEffectChainPassesLocked(
+        D3D11DeviceResources gpu,
+        IReadOnlyList<RenderEffectCommand> effects,
+        D3D11EffectPingPongPool.GpuEffectSurface current,
+        D3D11EffectPingPongPool.GpuEffectSurface scratch,
+        D3D11EffectPingPongPool.GpuEffectSurface aux,
+        long frameNumber,
+        float compWidth,
+        int targetW,
+        int targetH)
+    {
+        var ctx = gpu.Context;
         ctx.OMSetBlendState(gpu.OpaqueBlendState);
         ctx.VSSetShader(gpu.BackgroundVertexShader);
         ctx.PSSetSampler(0, gpu.LinearClampSampler);
@@ -591,11 +756,19 @@ public sealed class D3D11RenderEngine : IRenderEngine
         var texelH = 1.0f / Math.Max(1, targetH);
         var pixelScale = targetW / Math.Max(1.0f, compWidth);
 
-        foreach (var fx in layer.Effects!)
+        foreach (var fx in effects)
         {
-            switch (fx.EffectTypeId)
+            if (fx is null || string.IsNullOrWhiteSpace(fx.EffectTypeId))
             {
-                case BuiltInEffectTypes.GaussianBlur:
+                continue;
+            }
+
+            var passAnchor = current;
+            try
+            {
+                switch (fx.EffectTypeId.Trim().ToLowerInvariant())
+                {
+                    case BuiltInEffectTypes.GaussianBlur:
                 {
                     var radius = (float)Math.Max(0.0, fx.GetNumber("radius", 16.0)) * pixelScale;
                     var horiz = (float)Math.Clamp(fx.GetNumber("horizontal", 100.0) / 100.0, 0.0, 1.0);
@@ -869,36 +1042,199 @@ public sealed class D3D11RenderEngine : IRenderEngine
                             Param0Y = radius,
                             SubMode = 3.0f
                         });
+                        (current, scratch) = (scratch, current);
+                        break;
+                    }
+
+                case BuiltInEffectTypes.ChromaticAberration:
+                {
+                    var intensity = (float)Math.Max(0.0, fx.GetNumber("intensity", 12.0)) * pixelScale;
+                    var angleRad = fx.GetNumber("angle", 0.0) * (Math.PI / 180.0);
+                    var redOffset = (float)Math.Clamp(fx.GetNumber("red_offset", 100.0) / 100.0, -2.0, 2.0);
+                    var blueOffset = (float)Math.Clamp(fx.GetNumber("blue_offset", -100.0) / 100.0, -2.0, 2.0);
+                    RunFullscreenEffectPass(
+                        ctx, gpu, gpu.StylizeDistortPixelShader, scratch.Rtv, current.Srv, null,
+                        new D3D11EffectShaders.EffectConstants
+                        {
+                            TexelWidth = texelW,
+                            TexelHeight = texelH,
+                            DirectionX = (float)Math.Cos(angleRad),
+                            DirectionY = (float)Math.Sin(angleRad),
+                            Param0X = intensity,
+                            Param0Y = redOffset,
+                            Param0Z = blueOffset,
+                            SubMode = 0.0f
+                        });
                     (current, scratch) = (scratch, current);
                     break;
                 }
+
+                case BuiltInEffectTypes.Glitch:
+                {
+                    var intensity = (float)Math.Clamp(fx.GetNumber("intensity", 45.0) / 100.0, 0.0, 1.0);
+                    var blockSize = (float)Math.Max(4.0, fx.GetNumber("block_size", 24.0)) * Math.Max(0.25f, pixelScale);
+                    var rgbShift = (float)Math.Max(0.0, fx.GetNumber("rgb_shift", 14.0)) * pixelScale;
+                    var scanlines = (float)Math.Clamp(fx.GetNumber("scanline_strength", 30.0) / 100.0, 0.0, 1.0);
+                    var speed = (float)Math.Max(0.0, fx.GetNumber("speed", 12.0));
+                    var timeSeed = ((frameNumber + 1L) / 30.0f) * Math.Max(0.25f, speed * 0.25f) + speed * 0.13f;
+                    RunFullscreenEffectPass(
+                        ctx, gpu, gpu.StylizeDistortPixelShader, scratch.Rtv, current.Srv, null,
+                        new D3D11EffectShaders.EffectConstants
+                        {
+                            TexelWidth = texelW,
+                            TexelHeight = texelH,
+                            Param0X = intensity,
+                            Param0Y = blockSize,
+                            Param0Z = rgbShift,
+                            Param0W = scanlines,
+                            Param1X = timeSeed,
+                            SubMode = 1.0f
+                        });
+                    (current, scratch) = (scratch, current);
+                    break;
+                }
+
+                case BuiltInEffectTypes.Pixelate:
+                {
+                    var blockSize = (float)Math.Max(1.0, fx.GetNumber("block_size", 12.0)) * Math.Max(0.25f, pixelScale);
+                    RunFullscreenEffectPass(
+                        ctx, gpu, gpu.StylizeDistortPixelShader, scratch.Rtv, current.Srv, null,
+                        new D3D11EffectShaders.EffectConstants
+                        {
+                            TexelWidth = texelW,
+                            TexelHeight = texelH,
+                            Param0X = blockSize,
+                            SubMode = 2.0f
+                        });
+                    (current, scratch) = (scratch, current);
+                    break;
+                }
+
+                case BuiltInEffectTypes.CameraShake:
+                {
+                    var ampX = (float)Math.Max(0.0, fx.GetNumber("amplitude_x", 20.0)) * pixelScale;
+                    var ampY = (float)Math.Max(0.0, fx.GetNumber("amplitude_y", 14.0)) * pixelScale;
+                    var freq = (float)Math.Max(0.0, fx.GetNumber("frequency", 15.0));
+                    var rotRad = (float)(Math.Clamp(fx.GetNumber("rotation_shake", 2.5), 0.0, 45.0) * (Math.PI / 180.0));
+                    var timeSec = (frameNumber + 1L) / 30.0f;
+                    RunFullscreenEffectPass(
+                        ctx, gpu, gpu.StylizeDistortPixelShader, scratch.Rtv, current.Srv, null,
+                        new D3D11EffectShaders.EffectConstants
+                        {
+                            TexelWidth = texelW,
+                            TexelHeight = texelH,
+                            Param0X = ampX,
+                            Param0Y = ampY,
+                            Param0Z = freq,
+                            Param0W = rotRad,
+                            Param1X = timeSec,
+                            SubMode = 3.0f
+                        });
+                    (current, scratch) = (scratch, current);
+                    break;
+                }
+
+                case BuiltInEffectTypes.DirectionalBlur:
+                {
+                    var angleRad = fx.GetNumber("angle", 0.0) * (Math.PI / 180.0);
+                    var strength = (float)Math.Max(0.0, fx.GetNumber("strength", 24.0)) * pixelScale;
+                    RunFullscreenEffectPass(
+                        ctx, gpu, gpu.MotionRetroPixelShader, scratch.Rtv, current.Srv, null,
+                        new D3D11EffectShaders.EffectConstants
+                        {
+                            TexelWidth = texelW,
+                            TexelHeight = texelH,
+                            DirectionX = (float)Math.Cos(angleRad),
+                            DirectionY = (float)Math.Sin(angleRad),
+                            Param0X = strength,
+                            SubMode = 0.0f
+                        });
+                    (current, scratch) = (scratch, current);
+                    break;
+                }
+
+                case BuiltInEffectTypes.RadialBlur:
+                {
+                    var strength = (float)Math.Clamp(fx.GetNumber("strength", 25.0) / 100.0, 0.0, 1.0);
+                    var centerX = (float)Math.Clamp(fx.GetNumber("center_x", 50.0) / 100.0, 0.0, 1.0);
+                    var centerY = (float)Math.Clamp(fx.GetNumber("center_y", 50.0) / 100.0, 0.0, 1.0);
+                    RunFullscreenEffectPass(
+                        ctx, gpu, gpu.MotionRetroPixelShader, scratch.Rtv, current.Srv, null,
+                        new D3D11EffectShaders.EffectConstants
+                        {
+                            TexelWidth = texelW,
+                            TexelHeight = texelH,
+                            Param0X = strength,
+                            Param0Y = centerX,
+                            Param0Z = centerY,
+                            SubMode = 1.0f
+                        });
+                    (current, scratch) = (scratch, current);
+                    break;
+                }
+
+                case BuiltInEffectTypes.VhsRetro:
+                {
+                    var scanlines = (float)Math.Clamp(fx.GetNumber("scanlines", 45.0) / 100.0, 0.0, 1.0);
+                    var noise = (float)Math.Clamp(fx.GetNumber("noise", 25.0) / 100.0, 0.0, 1.0);
+                    var colorBleed = (float)Math.Clamp(fx.GetNumber("color_bleed", 40.0) / 100.0, 0.0, 1.0);
+                    var jitter = (float)Math.Clamp(fx.GetNumber("tracking_jitter", 20.0) / 100.0, 0.0, 1.0);
+                    var timeSeed = (frameNumber + 1L) / 30.0f;
+                    RunFullscreenEffectPass(
+                        ctx, gpu, gpu.MotionRetroPixelShader, scratch.Rtv, current.Srv, null,
+                        new D3D11EffectShaders.EffectConstants
+                        {
+                            TexelWidth = texelW,
+                            TexelHeight = texelH,
+                            Param0X = scanlines,
+                            Param0Y = noise,
+                            Param0Z = colorBleed,
+                            Param0W = jitter,
+                            Param1X = timeSeed,
+                            SubMode = 2.0f
+                        });
+                    (current, scratch) = (scratch, current);
+                    break;
+                }
+
+                case BuiltInEffectTypes.FilmGrain:
+                {
+                    var amount = (float)Math.Clamp(fx.GetNumber("amount", 28.0) / 100.0, 0.0, 1.0);
+                    var size = (float)Math.Clamp(fx.GetNumber("size", 1.5), 0.5, 8.0);
+                    var animated = fx.GetNumber("animated", 1.0) >= 0.5;
+                    var frameSeed = animated ? (float)((frameNumber % 10000L) + 1L) : 1.0f;
+                    RunFullscreenEffectPass(
+                        ctx, gpu, gpu.MotionRetroPixelShader, scratch.Rtv, current.Srv, null,
+                        new D3D11EffectShaders.EffectConstants
+                        {
+                            TexelWidth = texelW,
+                            TexelHeight = texelH,
+                            Param0X = amount,
+                            Param0Y = size,
+                            Param0Z = animated ? 1.0f : 0.0f,
+                            Param1X = frameSeed,
+                            SubMode = 3.0f
+                        });
+                    (current, scratch) = (scratch, current);
+                    break;
+                }
+                }
+            }
+            catch (SharpGen.Runtime.SharpGenException ex) when (
+                ex.HResult == DxgiErrorDeviceRemoved || ex.HResult == DxgiErrorDeviceReset)
+            {
+                throw;
+            }
+            catch
+            {
+                // Fault-tolerant fallback: unbind SRVs and preserve the valid pre-pass surface for this layer
+                ctx.PSSetShaderResources(0, DualNullSrvs);
+                current = passAnchor;
+                scratch = ReferenceEquals(current, _effectPool.Ping) ? _effectPool.Pong! : _effectPool.Ping!;
             }
         }
 
-        // 3. Present final processed layer ('current') onto main composition RTV with premultiplied alpha blending
-        ctx.PSSetShaderResources(0, [null!, null!]);
-        ctx.OMSetRenderTargets(mainRtv);
-        ctx.OMSetBlendState(gpu.PremultipliedAlphaBlendState);
-        ctx.VSSetShader(gpu.BackgroundVertexShader);
-        ctx.PSSetShader(gpu.FinalEffectPresentPixelShader);
-        ctx.PSSetSampler(0, gpu.LinearClampSampler);
-
-        var presentConstants = new D3D11EffectShaders.EffectConstants
-        {
-            TexelWidth = texelW,
-            TexelHeight = texelH,
-            Opacity = (float)Math.Clamp(layer.OpacityNormalized, 0.0, 1.0),
-            ChannelMode = (float)(int)channel
-        };
-        WriteConstantBuffer(ctx, gpu.EffectConstantBuffer, presentConstants);
-        ctx.PSSetConstantBuffer(0, gpu.EffectConstantBuffer);
-        ctx.PSSetShaderResource(0, current.Srv);
-        ctx.DrawIndexed(6, 0, 0);
-
-        // Restore default layer pipeline state for subsequent layers
-        ctx.PSSetShaderResources(0, [null!, null!]);
-        ctx.VSSetShader(gpu.LayerVertexShader);
-        ctx.PSSetShader(gpu.LayerPixelShader);
+        return current;
     }
 
     private static void RunFullscreenEffectPass(
@@ -911,7 +1247,7 @@ public sealed class D3D11RenderEngine : IRenderEngine
         in D3D11EffectShaders.EffectConstants constants)
     {
         // Always unbind SRVs before binding RTV to avoid D3D11 read/write resource hazards
-        ctx.PSSetShaderResources(0, [null!, null!]);
+        ctx.PSSetShaderResources(0, DualNullSrvs);
         ctx.OMSetRenderTargets(targetRtv);
         ctx.PSSetShader(pixelShader);
         WriteConstantBuffer(ctx, gpu.EffectConstantBuffer, constants);
@@ -987,10 +1323,22 @@ public sealed class D3D11RenderEngine : IRenderEngine
         lock (_gpuLock)
         {
             _swapChainSurface.Detach(_deviceResources?.Context);
+            _swapChainSurface.Dispose();
+            _effectPool.Dispose();
             _offscreenTarget.Dispose();
             _textureCache.Dispose();
-            _deviceResources?.Dispose();
-            _deviceResources = null;
+            if (_deviceResources is not null)
+            {
+                try
+                {
+                    _deviceResources.Context.ClearState();
+                    _deviceResources.Context.Flush();
+                }
+                catch { }
+
+                _deviceResources.Dispose();
+                _deviceResources = null;
+            }
             _isGpuAvailable = false;
         }
 

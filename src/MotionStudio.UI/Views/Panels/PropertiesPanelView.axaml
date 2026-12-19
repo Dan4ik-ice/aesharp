@@ -43,11 +43,11 @@
         <StackPanel Margin="9,8" Spacing="8">
           <!-- CapCut-inspired Composition Details Card when NO layer is selected -->
           <StackPanel IsVisible="{Binding !HasSelectedLayer}" Spacing="10">
-            <Border Background="{StaticResource StudioBgHeaderBrush}"
-                    BorderBrush="{StaticResource StudioBorderSubtleBrush}"
+            <Border Background="#0BFFFFFF"
+                    BorderBrush="#16FFFFFF"
                     BorderThickness="1"
-                    CornerRadius="4"
-                    Padding="10,9">
+                    CornerRadius="12"
+                    Padding="12,10">
               <StackPanel Spacing="8">
                 <TextBlock Text="COMPOSITION DETAILS" Classes="section-heading" />
                 <Grid ColumnDefinitions="92,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto">
@@ -79,11 +79,11 @@
           <!-- Active Layer Inspector -->
           <StackPanel IsVisible="{Binding HasSelectedLayer}" Spacing="8">
             <!-- Selected Layer Summary Banner -->
-            <Border Background="{StaticResource StudioBgHeaderBrush}"
-                    BorderBrush="{StaticResource StudioBorderSubtleBrush}"
+            <Border Background="#0CFFFFFF"
+                    BorderBrush="#18FFFFFF"
                     BorderThickness="1"
-                    CornerRadius="4"
-                    Padding="8,6">
+                    CornerRadius="12"
+                    Padding="10,8">
               <Grid ColumnDefinitions="Auto,*,Auto">
                 <Border Width="6" Height="16"
                         CornerRadius="2"

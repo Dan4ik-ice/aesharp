@@ -9,9 +9,13 @@ namespace MotionStudio.Rendering;
 /// </summary>
 internal sealed unsafe class D3D11OffscreenTarget : IDisposable
 {
+    private const int ReadbackRingCount = 3;
+
     private ID3D11Texture2D? _renderTargetTexture;
     private ID3D11RenderTargetView? _renderTargetView;
     private ID3D11Texture2D? _stagingTexture;
+    private readonly byte[]?[] _reusableReadbackRing = new byte[ReadbackRingCount][];
+    private int _readbackRingIndex;
 
     public int Width { get; private set; }
     public int Height { get; private set; }
@@ -74,7 +78,7 @@ internal sealed unsafe class D3D11OffscreenTarget : IDisposable
         }
     }
 
-    public byte[]? CopyToReadbackBuffer(ID3D11DeviceContext context)
+    public byte[]? CopyToReadbackBuffer(ID3D11DeviceContext context, bool useReusableRing = false)
     {
         if (_renderTargetTexture is null || _stagingTexture is null || Width <= 0 || Height <= 0)
         {
@@ -85,7 +89,24 @@ internal sealed unsafe class D3D11OffscreenTarget : IDisposable
         var mapped = context.Map(_stagingTexture, 0, MapMode.Read, Vortice.Direct3D11.MapFlags.None);
         try
         {
-            var target = new byte[Width * Height * 4];
+            var requiredBytes = Width * Height * 4;
+            byte[] target;
+            if (useReusableRing)
+            {
+                var slot = _readbackRingIndex;
+                _readbackRingIndex = (_readbackRingIndex + 1) % ReadbackRingCount;
+                var cached = _reusableReadbackRing[slot];
+                if (cached is null || cached.Length != requiredBytes)
+                {
+                    cached = new byte[requiredBytes];
+                    _reusableReadbackRing[slot] = cached;
+                }
+                target = cached;
+            }
+            else
+            {
+                target = new byte[requiredBytes];
+            }
 
             var dstRowBytes = Width * 4;
             var srcRowPitch = (int)mapped.RowPitch;
@@ -126,6 +147,8 @@ internal sealed unsafe class D3D11OffscreenTarget : IDisposable
         _renderTargetTexture = null;
         _stagingTexture?.Dispose();
         _stagingTexture = null;
+        Array.Clear(_reusableReadbackRing);
+        _readbackRingIndex = 0;
         Width = 0;
         Height = 0;
     }

@@ -38,8 +38,10 @@ public sealed class MediaFrameDecoder : IMediaFrameDecoder
     private readonly ConcurrentDictionary<CacheKey, Task<DecodedFrameData?>> _inFlight = new();
     private readonly ConcurrentDictionary<Guid, NativeVideoDecoderSession> _videoSessions = new();
     private readonly ConcurrentDictionary<Guid, VideoAssetPlaybackWorker> _prefetchWorkers = new();
+    private readonly ConcurrentDictionary<Guid, long> _assetEpochs = new();
     private readonly SemaphoreSlim _decodeGate = new(Math.Clamp(Environment.ProcessorCount / 2, 2, 4));
 
+    private long _globalCacheEpoch;
     private long _currentCacheBytes;
     private int _totalDecodeCount;
     private bool _disposed;
@@ -184,6 +186,8 @@ public sealed class MediaFrameDecoder : IMediaFrameDecoder
 
     public void EvictAsset(Guid assetId)
     {
+        _assetEpochs.AddOrUpdate(assetId, 1, (_, prev) => prev + 1);
+
         if (_prefetchWorkers.TryRemove(assetId, out var worker))
         {
             worker.Dispose();
@@ -210,6 +214,9 @@ public sealed class MediaFrameDecoder : IMediaFrameDecoder
 
     public void ClearCache()
     {
+        Interlocked.Increment(ref _globalCacheEpoch);
+        _assetEpochs.Clear();
+
         foreach (var kvp in _prefetchWorkers)
         {
             if (_prefetchWorkers.TryRemove(kvp.Key, out var worker))
@@ -233,6 +240,14 @@ public sealed class MediaFrameDecoder : IMediaFrameDecoder
             }
         }
     }
+
+    private (long GlobalEpoch, long AssetEpoch) CaptureEpochs(Guid assetId)
+        => (Interlocked.Read(ref _globalCacheEpoch), _assetEpochs.GetValueOrDefault(assetId, 0L));
+
+    private bool AreEpochsCurrent(Guid assetId, (long GlobalEpoch, long AssetEpoch) snapshot)
+        => !_disposed &&
+           Interlocked.Read(ref _globalCacheEpoch) == snapshot.GlobalEpoch &&
+           _assetEpochs.GetValueOrDefault(assetId, 0L) == snapshot.AssetEpoch;
 
     private bool HasCacheKey(CacheKey key)
     {
@@ -279,10 +294,11 @@ public sealed class MediaFrameDecoder : IMediaFrameDecoder
         int maxHeight,
         CancellationToken cancellationToken)
     {
+        var epochSnapshot = CaptureEpochs(asset.AssetId);
         await _decodeGate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            if (_disposed)
+            if (!AreEpochsCurrent(asset.AssetId, epochSnapshot))
             {
                 return null;
             }
@@ -299,11 +315,11 @@ public sealed class MediaFrameDecoder : IMediaFrameDecoder
             DecodedFrameData? decoded = asset.MediaType switch
             {
                 MediaType.Image => await DecodeImageAsync(asset.FilePath, maxWidth, maxHeight, cancellationToken).ConfigureAwait(false),
-                MediaType.Video => await DecodeVideoFrameAsync(asset, targetSeconds, maxWidth, maxHeight, cancellationToken).ConfigureAwait(false),
+                MediaType.Video => await DecodeVideoFrameAsync(asset, targetSeconds, maxWidth, maxHeight, epochSnapshot, cancellationToken).ConfigureAwait(false),
                 _ => null
             };
 
-            if (decoded is not null && !_disposed)
+            if (decoded is not null && AreEpochsCurrent(asset.AssetId, epochSnapshot))
             {
                 Interlocked.Increment(ref _totalDecodeCount);
                 InsertCacheEntry(key, decoded);
@@ -333,9 +349,10 @@ public sealed class MediaFrameDecoder : IMediaFrameDecoder
         MediaAsset asset,
         double targetSeconds,
         int maxWidth,
-        int maxHeight)
+        int maxHeight,
+        (long GlobalEpoch, long AssetEpoch) epochSnapshot)
     {
-        if (_disposed || !FFmpegNativeRuntime.IsAvailable)
+        if (!AreEpochsCurrent(asset.AssetId, epochSnapshot) || !FFmpegNativeRuntime.IsAvailable)
         {
             return null;
         }
@@ -348,13 +365,19 @@ public sealed class MediaFrameDecoder : IMediaFrameDecoder
                 return null;
             }
 
+            if (!AreEpochsCurrent(asset.AssetId, epochSnapshot))
+            {
+                opened.Dispose();
+                return null;
+            }
+
             session = _videoSessions.GetOrAdd(asset.AssetId, opened);
             if (!ReferenceEquals(session, opened))
             {
                 opened.Dispose();
             }
 
-            if (_disposed && _videoSessions.TryRemove(asset.AssetId, out var orphan))
+            if (!AreEpochsCurrent(asset.AssetId, epochSnapshot) && _videoSessions.TryRemove(asset.AssetId, out var orphan))
             {
                 orphan.Dispose();
                 return null;
@@ -431,6 +454,7 @@ public sealed class MediaFrameDecoder : IMediaFrameDecoder
         double targetSeconds,
         int maxWidth,
         int maxHeight,
+        (long GlobalEpoch, long AssetEpoch) epochSnapshot,
         CancellationToken cancellationToken)
     {
         if (FFmpegNativeRuntime.IsAvailable)
@@ -438,7 +462,7 @@ public sealed class MediaFrameDecoder : IMediaFrameDecoder
             return await Task.Run(() =>
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                return DecodeVideoFrameSync(asset, targetSeconds, maxWidth, maxHeight);
+                return DecodeVideoFrameSync(asset, targetSeconds, maxWidth, maxHeight, epochSnapshot);
             }, cancellationToken).ConfigureAwait(false);
         }
 
@@ -760,6 +784,12 @@ public sealed class MediaFrameDecoder : IMediaFrameDecoder
             try
             {
                 _cts.Cancel();
+            }
+            catch { }
+
+            try
+            {
+                _workerTask.Wait(TimeSpan.FromMilliseconds(250));
             }
             catch { }
 

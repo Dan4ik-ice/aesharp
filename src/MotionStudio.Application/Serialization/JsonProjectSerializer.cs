@@ -84,14 +84,24 @@ public sealed class JsonProjectSerializer : IProjectSerializer
 
         try
         {
-            var compositions = (dto.Compositions ?? []).Select(FromDto).ToList();
+            var compositions = (dto.Compositions ?? []).Where(c => c is not null).Select(FromDto).ToList();
             if (compositions.Count == 0)
             {
                 return ProjectSerializationResult.Failure("Project must contain at least one composition.", sourceVersion);
             }
 
-            var items = (dto.ProjectItems ?? []).Select(FromDto).ToList();
-            var mediaAssets = (dto.MediaAssets ?? []).Select(FromDto).ToList();
+            if (compositions.Select(c => c.CompositionId).Distinct().Count() != compositions.Count)
+            {
+                return ProjectSerializationResult.Failure("Project contains duplicate CompositionId entries.", sourceVersion);
+            }
+
+            var items = (dto.ProjectItems ?? []).Where(i => i is not null).Select(FromDto).ToList();
+            var mediaAssets = (dto.MediaAssets ?? []).Where(a => a is not null).Select(FromDto).ToList();
+            if (mediaAssets.Select(a => a.AssetId).Distinct().Count() != mediaAssets.Count)
+            {
+                return ProjectSerializationResult.Failure("Project contains duplicate MediaAssetId entries.", sourceVersion);
+            }
+
             var project = new Project(
                 dto.ProjectId,
                 dto.Name,
@@ -106,7 +116,7 @@ public sealed class JsonProjectSerializer : IProjectSerializer
             project.RefreshMissingMediaStates();
             return ProjectSerializationResult.Success(project, sourceVersion, migrated);
         }
-        catch (Exception ex) when (ex is DomainValidationException or ArgumentException)
+        catch (Exception ex) when (ex is DomainValidationException or ArgumentException or InvalidOperationException or FormatException or OverflowException)
         {
             return ProjectSerializationResult.Failure($"Invalid project data: {ex.Message}", sourceVersion);
         }
@@ -127,7 +137,24 @@ public sealed class JsonProjectSerializer : IProjectSerializer
         }
 
         var json = Serialize(project);
-        await File.WriteAllTextAsync(filePath, json, cancellationToken).ConfigureAwait(false);
+        var tempPath = $"{filePath}.{Guid.NewGuid():N}.tmp";
+        try
+        {
+            await File.WriteAllTextAsync(tempPath, json, cancellationToken).ConfigureAwait(false);
+            File.Move(tempPath, filePath, overwrite: true);
+        }
+        catch
+        {
+            try
+            {
+                if (File.Exists(tempPath))
+                {
+                    File.Delete(tempPath);
+                }
+            }
+            catch { }
+            throw;
+        }
     }
 
     public async Task<ProjectSerializationResult> LoadFromFileAsync(string filePath, CancellationToken cancellationToken = default)
@@ -153,7 +180,7 @@ public sealed class JsonProjectSerializer : IProjectSerializer
 
             return result;
         }
-        catch (IOException ex)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             return ProjectSerializationResult.Failure($"Failed to read project file: {ex.Message}");
         }
@@ -179,7 +206,17 @@ public sealed class JsonProjectSerializer : IProjectSerializer
 
     private static Composition FromDto(CompositionDto dto)
     {
-        var layers = (dto.Layers ?? []).Select(FromDto).ToList();
+        if (!double.IsFinite(dto.DurationSeconds) || dto.DurationSeconds <= 0)
+        {
+            throw new DomainValidationException("Composition duration must be a finite positive number.", nameof(dto.DurationSeconds));
+        }
+
+        var layers = (dto.Layers ?? []).Where(l => l is not null).Select(FromDto).ToList();
+        if (layers.Select(l => l.LayerId).Distinct().Count() != layers.Count)
+        {
+            throw new DomainValidationException("Composition contains duplicate LayerId entries.", nameof(dto.Layers));
+        }
+
         return new Composition(
             dto.CompositionId,
             dto.Name,
@@ -215,6 +252,7 @@ public sealed class JsonProjectSerializer : IProjectSerializer
         MediaAssetId = layer.MediaAssetId,
         LabelColorHex = layer.LabelColorHex,
         TextContent = layer.TextContent,
+        TextStyle = layer.LayerType == LayerType.Text ? ToDto(layer.TextStyle) : null,
         Crop = (layer.Crop.IsCropped || layer.CropAspectPreset != CropAspectPreset.Original)
             ? new CropRectDto
             {
@@ -255,20 +293,72 @@ public sealed class JsonProjectSerializer : IProjectSerializer
         Frame = k.Frame,
         Value = k.Value,
         Interpolation = k.Interpolation,
-        InHandle = k.InHandle is null ? null : new BezierHandleDto { X = k.InHandle.X, Y = k.InHandle.Y },
-        OutHandle = k.OutHandle is null ? null : new BezierHandleDto { X = k.OutHandle.X, Y = k.OutHandle.Y }
+        InHandle = new BezierHandleDto { X = k.EffectiveInHandle.X, Y = k.EffectiveInHandle.Y },
+        OutHandle = new BezierHandleDto { X = k.EffectiveOutHandle.X, Y = k.EffectiveOutHandle.Y },
+        TangentMode = k.TangentMode
     };
 
-    private static Keyframe FromKeyframeDto(KeyframeDto k) => new(
-        k.KeyframeId,
-        k.Frame,
-        k.Value,
-        k.Interpolation,
-        k.InHandle is null ? null : new BezierHandle(k.InHandle.X, k.InHandle.Y),
-        k.OutHandle is null ? null : new BezierHandle(k.OutHandle.X, k.OutHandle.Y));
+    private static Keyframe FromKeyframeDto(KeyframeDto k)
+    {
+        var interp = Enum.IsDefined(k.Interpolation) ? k.Interpolation : KeyframeInterpolation.Linear;
+        var (defaultIn, defaultOut) = BezierHandle.GetDefaultHandles(interp);
+        var inHandle = k.InHandle is not null && double.IsFinite(k.InHandle.X) && double.IsFinite(k.InHandle.Y)
+            ? new BezierHandle(k.InHandle.X, k.InHandle.Y)
+            : defaultIn;
+        var outHandle = k.OutHandle is not null && double.IsFinite(k.OutHandle.X) && double.IsFinite(k.OutHandle.Y)
+            ? new BezierHandle(k.OutHandle.X, k.OutHandle.Y)
+            : defaultOut;
+        var tangentMode = k.TangentMode.HasValue && Enum.IsDefined(k.TangentMode.Value)
+            ? k.TangentMode.Value
+            : TangentMode.Unified;
+
+        return new Keyframe(
+            k.KeyframeId == Guid.Empty ? Guid.NewGuid() : k.KeyframeId,
+            k.Frame,
+            k.Value,
+            interp,
+            inHandle,
+            outHandle,
+            tangentMode);
+    }
+
+    private static IReadOnlyList<Keyframe> SanitizeKeyframes(IEnumerable<KeyframeDto>? dtos)
+    {
+        if (dtos is null)
+        {
+            return [];
+        }
+
+        var byFrame = new Dictionary<long, Keyframe>();
+        var seenIds = new HashSet<Guid>();
+
+        foreach (var dto in dtos)
+        {
+            if (dto is null)
+            {
+                continue;
+            }
+
+            var kf = FromKeyframeDto(dto);
+            if (!seenIds.Add(kf.KeyframeId))
+            {
+                kf = kf.Clone();
+                seenIds.Add(kf.KeyframeId);
+            }
+
+            byFrame[kf.Frame] = kf;
+        }
+
+        return byFrame.Values.OrderBy(k => k.Frame).ToList();
+    }
 
     private static Layer FromDto(LayerDto dto)
     {
+        if (!double.IsFinite(dto.StartTimeSeconds) || !double.IsFinite(dto.DurationSeconds))
+        {
+            throw new DomainValidationException("Layer timing values must be finite.", nameof(dto));
+        }
+
         var transform = dto.Transform is null
             ? Transform.CreateDefault()
             : new Transform
@@ -282,32 +372,40 @@ public sealed class JsonProjectSerializer : IProjectSerializer
                 AnchorPointY = dto.Transform.AnchorPointY
             };
 
-        var animatedProps = (dto.AnimatedProperties ?? []).Select(p => new AnimatedProperty(
-            p.PropertyType,
-            (p.Keyframes ?? []).Select(FromKeyframeDto)));
+        var animatedProps = (dto.AnimatedProperties ?? [])
+            .Where(p => p is not null)
+            .Select(p => new AnimatedProperty(p.PropertyType, SanitizeKeyframes(p.Keyframes)));
 
-        var effects = (dto.Effects ?? []).Select(e =>
-        {
-            var effectId = e.EffectId == Guid.Empty ? Guid.NewGuid() : e.EffectId;
-            var displayName = string.IsNullOrWhiteSpace(e.DisplayName) ? e.EffectTypeId : e.DisplayName;
-            var parameters = (e.Parameters ?? [])
-                .Where(p => !string.IsNullOrWhiteSpace(p.Key))
-                .Select(p => new EffectParameterState(
-                    p.Key,
-                    double.IsFinite(p.BaseValue) ? p.BaseValue : 0.0,
-                    p.ColorHex,
-                    (p.Keyframes ?? []).Select(FromKeyframeDto)));
-
-            return new EffectInstance(effectId, e.EffectTypeId, displayName, e.IsEnabled, parameters)
+        var seenEffectIds = new HashSet<Guid>();
+        var effects = (dto.Effects ?? [])
+            .Where(e => e is not null && !string.IsNullOrWhiteSpace(e.EffectTypeId))
+            .Select(e =>
             {
-                IsExpanded = e.IsExpanded
-            };
-        });
+                var effectId = e.EffectId == Guid.Empty || !seenEffectIds.Add(e.EffectId)
+                    ? Guid.NewGuid()
+                    : e.EffectId;
+                seenEffectIds.Add(effectId);
+
+                var displayName = string.IsNullOrWhiteSpace(e.DisplayName) ? e.EffectTypeId : e.DisplayName;
+                var parameters = (e.Parameters ?? [])
+                    .Where(p => p is not null && !string.IsNullOrWhiteSpace(p.Key))
+                    .Select(p => new EffectParameterState(
+                        p.Key,
+                        double.IsFinite(p.BaseValue) ? p.BaseValue : 0.0,
+                        p.ColorHex,
+                        SanitizeKeyframes(p.Keyframes)));
+
+                return new EffectInstance(effectId, e.EffectTypeId, displayName, e.IsEnabled, parameters)
+                {
+                    IsExpanded = e.IsExpanded
+                };
+            });
 
         var crop = dto.Crop is null
             ? CropRect.Full
             : new CropRect(dto.Crop.Left, dto.Crop.Top, dto.Crop.Right, dto.Crop.Bottom).Validate();
         var cropPreset = dto.Crop?.AspectPreset ?? CropAspectPreset.Original;
+        var textStyle = FromDto(dto.TextStyle);
 
         return new Layer(
             dto.LayerId,
@@ -327,7 +425,87 @@ public sealed class JsonProjectSerializer : IProjectSerializer
             dto.MediaAssetId,
             effects,
             crop,
-            cropPreset);
+            cropPreset,
+            textStyle);
+    }
+
+    private static TextStyleDto ToDto(TextStyle style) => new()
+    {
+        FontFamily = style.FontFamily,
+        FontSize = style.FontSize,
+        IsBold = style.IsBold,
+        IsItalic = style.IsItalic,
+        Alignment = style.Alignment,
+        LetterSpacing = style.LetterSpacing,
+        LineHeight = style.LineHeight,
+        TextColorHex = style.TextColorHex,
+        StrokeEnabled = style.StrokeEnabled,
+        StrokeColorHex = style.StrokeColorHex,
+        StrokeThickness = style.StrokeThickness,
+        ShadowEnabled = style.ShadowEnabled,
+        ShadowColorHex = style.ShadowColorHex,
+        ShadowOpacity = style.ShadowOpacity,
+        ShadowBlurRadius = style.ShadowBlurRadius,
+        ShadowOffsetX = style.ShadowOffsetX,
+        ShadowOffsetY = style.ShadowOffsetY,
+        GlowEnabled = style.GlowEnabled,
+        GlowColorHex = style.GlowColorHex,
+        GlowRadius = style.GlowRadius,
+        GlowIntensity = style.GlowIntensity,
+        BackgroundEnabled = style.BackgroundEnabled,
+        BackgroundColorHex = style.BackgroundColorHex,
+        BackgroundOpacity = style.BackgroundOpacity,
+        BackgroundPaddingX = style.BackgroundPaddingX,
+        BackgroundPaddingY = style.BackgroundPaddingY,
+        BackgroundCornerRadius = style.BackgroundCornerRadius,
+        GradientEnabled = style.GradientEnabled,
+        GradientStartColorHex = style.GradientStartColorHex,
+        GradientEndColorHex = style.GradientEndColorHex,
+        GradientAngle = style.GradientAngle
+    };
+
+    private static TextStyle FromDto(TextStyleDto? dto)
+    {
+        if (dto is null)
+        {
+            return TextStyle.Default;
+        }
+
+        var d = TextStyle.Default;
+        return new TextStyle
+        {
+            FontFamily = dto.FontFamily ?? d.FontFamily,
+            FontSize = dto.FontSize ?? d.FontSize,
+            IsBold = dto.IsBold ?? d.IsBold,
+            IsItalic = dto.IsItalic ?? d.IsItalic,
+            Alignment = dto.Alignment ?? d.Alignment,
+            LetterSpacing = dto.LetterSpacing ?? d.LetterSpacing,
+            LineHeight = dto.LineHeight ?? d.LineHeight,
+            TextColorHex = dto.TextColorHex ?? d.TextColorHex,
+            StrokeEnabled = dto.StrokeEnabled ?? d.StrokeEnabled,
+            StrokeColorHex = dto.StrokeColorHex ?? d.StrokeColorHex,
+            StrokeThickness = dto.StrokeThickness ?? d.StrokeThickness,
+            ShadowEnabled = dto.ShadowEnabled ?? d.ShadowEnabled,
+            ShadowColorHex = dto.ShadowColorHex ?? d.ShadowColorHex,
+            ShadowOpacity = dto.ShadowOpacity ?? d.ShadowOpacity,
+            ShadowBlurRadius = dto.ShadowBlurRadius ?? d.ShadowBlurRadius,
+            ShadowOffsetX = dto.ShadowOffsetX ?? d.ShadowOffsetX,
+            ShadowOffsetY = dto.ShadowOffsetY ?? d.ShadowOffsetY,
+            GlowEnabled = dto.GlowEnabled ?? d.GlowEnabled,
+            GlowColorHex = dto.GlowColorHex ?? d.GlowColorHex,
+            GlowRadius = dto.GlowRadius ?? d.GlowRadius,
+            GlowIntensity = dto.GlowIntensity ?? d.GlowIntensity,
+            BackgroundEnabled = dto.BackgroundEnabled ?? d.BackgroundEnabled,
+            BackgroundColorHex = dto.BackgroundColorHex ?? d.BackgroundColorHex,
+            BackgroundOpacity = dto.BackgroundOpacity ?? d.BackgroundOpacity,
+            BackgroundPaddingX = dto.BackgroundPaddingX ?? d.BackgroundPaddingX,
+            BackgroundPaddingY = dto.BackgroundPaddingY ?? d.BackgroundPaddingY,
+            BackgroundCornerRadius = dto.BackgroundCornerRadius ?? d.BackgroundCornerRadius,
+            GradientEnabled = dto.GradientEnabled ?? d.GradientEnabled,
+            GradientStartColorHex = dto.GradientStartColorHex ?? d.GradientStartColorHex,
+            GradientEndColorHex = dto.GradientEndColorHex ?? d.GradientEndColorHex,
+            GradientAngle = dto.GradientAngle ?? d.GradientAngle
+        }.Validate();
     }
 
     private static ProjectItemDto ToDto(ProjectItem item) => new()

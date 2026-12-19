@@ -7,7 +7,8 @@ public enum LayerType
     Video,
     Shape,
     Solid,
-    Audio
+    Audio,
+    Effect
 }
 
 public enum BlendMode

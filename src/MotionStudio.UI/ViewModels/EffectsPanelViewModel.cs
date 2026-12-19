@@ -12,6 +12,7 @@ public sealed partial class EffectsPanelViewModel : ObservableObject
 {
     private readonly IStudioStatusService _statusService;
     private readonly IProjectSessionService _session;
+    private readonly IPlaybackService? _playback;
     private readonly List<EffectCategoryGroup> _allCategories = [];
 
     [ObservableProperty]
@@ -34,10 +35,14 @@ public sealed partial class EffectsPanelViewModel : ObservableObject
     public bool HasNoMatchingEffects => Categories.Count == 0;
     public bool HasSearchOrFilter => !string.IsNullOrWhiteSpace(SearchQuery) || SelectedCategoryFilter != "All";
 
-    public EffectsPanelViewModel(IStudioStatusService statusService, IProjectSessionService session)
+    public EffectsPanelViewModel(
+        IStudioStatusService statusService,
+        IProjectSessionService session,
+        IPlaybackService? playback = null)
     {
         _statusService = statusService;
         _session = session;
+        _playback = playback;
 
         LoadFromRegistry();
         RebuildCategories();
@@ -148,41 +153,27 @@ public sealed partial class EffectsPanelViewModel : ObservableObject
             SelectEffect(target);
         }
 
-        var layer = _session.SelectedLayer;
-        if (layer is null)
+        if (_session.ActiveComposition is null)
         {
             HasAppliedFeedback = false;
-            FeedbackMessage = $"Select a layer to apply {target.Name}";
+            FeedbackMessage = "Create or select a composition before adding an effect";
             _statusService.SetStatus(FeedbackMessage);
             return;
         }
 
-        if (layer.IsLocked)
+        // Add the effect as a movable, trimmable Effect (Adjustment) Layer on the Timeline
+        // starting at the current playhead above active/video layers.
+        var startTime = TimeSpan.FromSeconds(Math.Max(0.0, _playback?.CurrentTimeSeconds ?? 0.0));
+        var effectLayer = _session.AddEffectLayer(target.TypeId, startTime);
+        if (effectLayer is null)
         {
             HasAppliedFeedback = false;
-            FeedbackMessage = $"Cannot apply {target.Name}: '{layer.Name}' is locked";
+            FeedbackMessage = $"Could not add {target.Name} Effect Layer";
             _statusService.SetStatus(FeedbackMessage);
             return;
         }
 
-        if (layer.LayerType == LayerType.Audio)
-        {
-            HasAppliedFeedback = false;
-            FeedbackMessage = $"Visual effects cannot be applied to Audio layer '{layer.Name}'";
-            _statusService.SetStatus(FeedbackMessage);
-            return;
-        }
-
-        var instance = _session.AddEffect(layer.LayerId, target.TypeId);
-        if (instance is null)
-        {
-            HasAppliedFeedback = false;
-            FeedbackMessage = $"Could not apply {target.Name}";
-            _statusService.SetStatus(FeedbackMessage);
-            return;
-        }
-
-        var feedback = $"Applied {instance.DisplayName} to {layer.Name}";
+        var feedback = $"Added {target.Name} Effect Layer at {startTime.TotalSeconds:0.##}s";
         HasAppliedFeedback = true;
         FeedbackMessage = feedback;
         _statusService.SetStatus(feedback);

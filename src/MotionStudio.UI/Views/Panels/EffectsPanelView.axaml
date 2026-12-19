@@ -9,19 +9,18 @@
     <Style Selector="Button.effect-row-btn">
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="BorderBrush" Value="Transparent" />
-      <Setter Property="BorderThickness" Value="1" />
-      <Setter Property="CornerRadius" Value="4" />
-      <Setter Property="Padding" Value="7,5" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="CornerRadius" Value="10" />
+      <Setter Property="Padding" Value="9,6" />
       <Setter Property="HorizontalAlignment" Value="Stretch" />
       <Setter Property="HorizontalContentAlignment" Value="Stretch" />
       <Setter Property="Cursor" Value="Hand" />
     </Style>
     <Style Selector="Button.effect-row-btn:pointerover /template/ ContentPresenter">
-      <Setter Property="Background" Value="{StaticResource StudioBgHoverBrush}" />
+      <Setter Property="Background" Value="{StaticResource LiquidGlassHoverBrush}" />
     </Style>
     <Style Selector="Button.effect-row-btn.selected /template/ ContentPresenter">
-      <Setter Property="Background" Value="{StaticResource StudioBgSelectedBrush}" />
-      <Setter Property="BorderBrush" Value="{StaticResource StudioToggleCheckedBorderBrush}" />
+      <Setter Property="Background" Value="{StaticResource StudioAccentSoftBrush}" />
     </Style>
   </UserControl.Styles>
 

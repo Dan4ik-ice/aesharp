@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Platform.Storage;
+using MotionStudio.Core;
 
 namespace MotionStudio.UI.Services;
 
@@ -9,11 +10,15 @@ public interface IFileDialogService
     Task<string?> ShowOpenProjectDialogAsync();
     Task<string?> ShowSaveProjectDialogAsync(string suggestedFileName);
     Task<IReadOnlyList<string>> ShowImportMediaDialogAsync();
+    Task<string?> ShowExportSaveFileDialogAsync(string suggestedFileName, ExportFormat format, Window? owner = null)
+        => Task.FromResult<string?>(null);
+    Task<string?> ShowExportFolderPickerDialogAsync(string? title = null, Window? owner = null)
+        => Task.FromResult<string?>(null);
 }
 
 public sealed class AvaloniaFileDialogService : IFileDialogService
 {
-    private static readonly FilePickerFileType MotionStudioFileType = new("Motion Studio Project")
+    private static readonly FilePickerFileType MotionStudioFileType = new("MotCut Project")
     {
         Patterns = ["*.motionstudio"],
         MimeTypes = ["application/json"]
@@ -54,7 +59,7 @@ public sealed class AvaloniaFileDialogService : IFileDialogService
 
         var files = await topLevel.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
-            Title = "Open Motion Studio Project",
+            Title = "Open MotCut Project",
             AllowMultiple = false,
             FileTypeFilter = [MotionStudioFileType]
         });
@@ -72,7 +77,7 @@ public sealed class AvaloniaFileDialogService : IFileDialogService
 
         var file = await topLevel.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
-            Title = "Save Motion Studio Project",
+            Title = "Save MotCut Project",
             SuggestedFileName = suggestedFileName,
             DefaultExtension = "motionstudio",
             FileTypeChoices = [MotionStudioFileType]
@@ -105,4 +110,45 @@ public sealed class AvaloniaFileDialogService : IFileDialogService
 
     private static Window? GetMainWindow()
         => (Avalonia.Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow;
+
+    public async Task<string?> ShowExportSaveFileDialogAsync(string suggestedFileName, ExportFormat format, Window? owner = null)
+    {
+        var topLevel = owner ?? GetMainWindow();
+        if (topLevel?.StorageProvider is null)
+        {
+            return null;
+        }
+
+        var (label, ext) = format == ExportFormat.Wav
+            ? ("WAV Audio (PCM)", "wav")
+            : ("MP4 Video", "mp4");
+
+        var file = await topLevel.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            Title = format == ExportFormat.Wav ? "Export WAV Audio" : "Export MP4 Video",
+            SuggestedFileName = suggestedFileName,
+            DefaultExtension = ext,
+            ShowOverwritePrompt = true,
+            FileTypeChoices = [new FilePickerFileType(label) { Patterns = [$"*.{ext}"] }]
+        });
+
+        return file?.TryGetLocalPath();
+    }
+
+    public async Task<string?> ShowExportFolderPickerDialogAsync(string? title = null, Window? owner = null)
+    {
+        var topLevel = owner ?? GetMainWindow();
+        if (topLevel?.StorageProvider is null)
+        {
+            return null;
+        }
+
+        var folders = await topLevel.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
+        {
+            Title = title ?? "Select Output Folder",
+            AllowMultiple = false
+        });
+
+        return folders.FirstOrDefault()?.TryGetLocalPath();
+    }
 }

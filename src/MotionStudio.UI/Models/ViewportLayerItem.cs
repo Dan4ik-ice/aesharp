@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using MotionStudio.Domain;
@@ -9,6 +10,7 @@ public sealed partial class ViewportLayerItem : ObservableObject
 {
     public required Guid LayerId { get; init; }
     public required LayerType LayerType { get; init; }
+    public Guid TextureKeyId { get; set; }
 
     [ObservableProperty]
     private string _name = string.Empty;
@@ -20,9 +22,11 @@ public sealed partial class ViewportLayerItem : ObservableObject
     private string _labelColorHex = "#3D8BFF";
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(VisibleCanvasLeftPx))]
     private double _canvasLeftPx;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(VisibleCanvasTopPx))]
     private double _canvasTopPx;
 
     [ObservableProperty]
@@ -30,6 +34,23 @@ public sealed partial class ViewportLayerItem : ObservableObject
 
     [ObservableProperty]
     private double _displayHeightPx;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(VisibleCanvasLeftPx))]
+    private double _selectionLeftPx;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(VisibleCanvasTopPx))]
+    private double _selectionTopPx;
+
+    [ObservableProperty]
+    private double _selectionWidthPx;
+
+    [ObservableProperty]
+    private double _selectionHeightPx;
+
+    [ObservableProperty]
+    private Geometry? _visibleCropClip;
 
     [ObservableProperty]
     private double _rotation;
@@ -88,6 +109,9 @@ public sealed partial class ViewportLayerItem : ObservableObject
 
     public bool ShowSelectionBox => IsSelected && !ShowCropOverlay;
 
+    public double VisibleCanvasLeftPx => CanvasLeftPx + SelectionLeftPx;
+    public double VisibleCanvasTopPx => CanvasTopPx + SelectionTopPx;
+
     public bool ShowCpuPreview => !IsGpuRendered;
     public bool IsTextLayer => LayerType == LayerType.Text;
     public bool IsShapeLayer => LayerType == LayerType.Shape;
@@ -95,4 +119,40 @@ public sealed partial class ViewportLayerItem : ObservableObject
     public bool ShowFallbackCard => !IsTextLayer && !HasPreviewBitmap;
     public double CornerRadiusPx => IsShapeLayer ? 8.0 : 2.0;
     public CornerRadius CardCornerRadius => new(CornerRadiusPx);
+
+    /// <summary>
+    /// Hit-tests a surface-space point against the layer's visible (cropped and rotated) bounds.
+    /// </summary>
+    public bool HitTestVisibleBounds(Point surfacePoint)
+    {
+        if (DisplayWidthPx <= 0.0 || DisplayHeightPx <= 0.0 || SelectionWidthPx <= 0.0 || SelectionHeightPx <= 0.0)
+        {
+            return false;
+        }
+
+        // Pivot of RotateTransform is the center of the uncropped DisplayWidthPx x DisplayHeightPx box.
+        var pivotX = CanvasLeftPx + (DisplayWidthPx * 0.5);
+        var pivotY = CanvasTopPx + (DisplayHeightPx * 0.5);
+        var dx = surfacePoint.X - pivotX;
+        var dy = surfacePoint.Y - pivotY;
+
+        if (Math.Abs(Rotation) > 0.0001)
+        {
+            var rad = -(Rotation * Math.PI / 180.0);
+            var c = Math.Cos(rad);
+            var s = Math.Sin(rad);
+            var rx = dx * c - dy * s;
+            var ry = dx * s + dy * c;
+            dx = rx;
+            dy = ry;
+        }
+
+        var localX = dx + (DisplayWidthPx * 0.5);
+        var localY = dy + (DisplayHeightPx * 0.5);
+
+        return localX >= SelectionLeftPx &&
+               localX <= SelectionLeftPx + SelectionWidthPx &&
+               localY >= SelectionTopPx &&
+               localY <= SelectionTopPx + SelectionHeightPx;
+    }
 }

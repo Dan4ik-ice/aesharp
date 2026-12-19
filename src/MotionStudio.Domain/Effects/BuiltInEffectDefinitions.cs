@@ -121,6 +121,120 @@ public static class BuiltInEffectDefinitions
                 new("distance", "Distance", EffectParameterKind.Float, DefaultValue: 18.0, MinValue: 0.0, MaxValue: 300.0, Step: 0.5, Unit: "px"),
                 new("softness", "Softness", EffectParameterKind.Float, DefaultValue: 16.0, MinValue: 0.0, MaxValue: 120.0, Step: 0.5, Unit: "px"),
                 new("color", "Shadow Color", EffectParameterKind.Color, DefaultValue: 0.0, UseSlider: false, IsAnimatable: false, DefaultColorHex: "#000000")
+            ]),
+
+        // 9. Chromatic Aberration (RGB Split)
+        new EffectDefinition(
+            TypeId: BuiltInEffectTypes.ChromaticAberration,
+            DisplayName: "Chromatic Aberration",
+            Category: "Stylize",
+            Description: "Directional optical RGB channel split with independent red/blue offsets",
+            BackendTag: "GPU",
+            Parameters:
+            [
+                new("intensity", "Intensity", EffectParameterKind.Float, DefaultValue: 12.0, MinValue: 0.0, MaxValue: 100.0, Step: 0.5, Unit: "px"),
+                new("angle", "Angle", EffectParameterKind.Float, DefaultValue: 0.0, MinValue: -360.0, MaxValue: 360.0, Step: 1.0, Unit: "°"),
+                new("red_offset", "Red Offset", EffectParameterKind.Float, DefaultValue: 100.0, MinValue: -200.0, MaxValue: 200.0, Step: 1.0, Unit: "%"),
+                new("blue_offset", "Blue Offset", EffectParameterKind.Float, DefaultValue: -100.0, MinValue: -200.0, MaxValue: 200.0, Step: 1.0, Unit: "%")
+            ]),
+
+        // 10. Glitch / Digital Distortion
+        new EffectDefinition(
+            TypeId: BuiltInEffectTypes.Glitch,
+            DisplayName: "Glitch Distortion",
+            Category: "Distortion",
+            Description: "Digital block displacement, RGB channel shift, and scanline interference",
+            BackendTag: "GPU",
+            Parameters:
+            [
+                new("intensity", "Intensity", EffectParameterKind.Float, DefaultValue: 45.0, MinValue: 0.0, MaxValue: 100.0, Step: 1.0, Unit: "%"),
+                new("block_size", "Block Size", EffectParameterKind.Float, DefaultValue: 24.0, MinValue: 4.0, MaxValue: 128.0, Step: 1.0, Unit: "px"),
+                new("rgb_shift", "RGB Shift", EffectParameterKind.Float, DefaultValue: 14.0, MinValue: 0.0, MaxValue: 80.0, Step: 0.5, Unit: "px"),
+                new("scanline_strength", "Scanlines", EffectParameterKind.Float, DefaultValue: 30.0, MinValue: 0.0, MaxValue: 100.0, Step: 1.0, Unit: "%"),
+                new("speed", "Speed / Seed", EffectParameterKind.Float, DefaultValue: 12.0, MinValue: 0.0, MaxValue: 100.0, Step: 0.5)
+            ]),
+
+        // 11. Directional (Motion) Blur
+        new EffectDefinition(
+            TypeId: BuiltInEffectTypes.DirectionalBlur,
+            DisplayName: "Directional Blur",
+            Category: "Blur & Motion",
+            Description: "Linear directional motion blur along any angle",
+            BackendTag: "GPU",
+            Parameters:
+            [
+                new("angle", "Angle", EffectParameterKind.Float, DefaultValue: 0.0, MinValue: -360.0, MaxValue: 360.0, Step: 1.0, Unit: "°"),
+                new("strength", "Strength", EffectParameterKind.Float, DefaultValue: 24.0, MinValue: 0.0, MaxValue: 200.0, Step: 0.5, Unit: "px")
+            ]),
+
+        // 12. Radial / Zoom Blur
+        new EffectDefinition(
+            TypeId: BuiltInEffectTypes.RadialBlur,
+            DisplayName: "Radial Zoom Blur",
+            Category: "Blur & Motion",
+            Description: "Optical radial zoom blur emanating from an adjustable center point",
+            BackendTag: "GPU",
+            Parameters:
+            [
+                new("strength", "Strength", EffectParameterKind.Float, DefaultValue: 25.0, MinValue: 0.0, MaxValue: 100.0, Step: 0.5, Unit: "%"),
+                new("center_x", "Center X", EffectParameterKind.Float, DefaultValue: 50.0, MinValue: 0.0, MaxValue: 100.0, Step: 0.5, Unit: "%"),
+                new("center_y", "Center Y", EffectParameterKind.Float, DefaultValue: 50.0, MinValue: 0.0, MaxValue: 100.0, Step: 0.5, Unit: "%")
+            ]),
+
+        // 13. VHS / Retro CRT
+        new EffectDefinition(
+            TypeId: BuiltInEffectTypes.VhsRetro,
+            DisplayName: "VHS / Retro CRT",
+            Category: "Retro",
+            Description: "Analog CRT scanlines, tape noise, chroma bleed, and tracking jitter",
+            BackendTag: "GPU",
+            Parameters:
+            [
+                new("scanlines", "Scanlines", EffectParameterKind.Float, DefaultValue: 45.0, MinValue: 0.0, MaxValue: 100.0, Step: 1.0, Unit: "%"),
+                new("noise", "Noise / Grain", EffectParameterKind.Float, DefaultValue: 25.0, MinValue: 0.0, MaxValue: 100.0, Step: 1.0, Unit: "%"),
+                new("color_bleed", "Color Bleed", EffectParameterKind.Float, DefaultValue: 40.0, MinValue: 0.0, MaxValue: 100.0, Step: 1.0, Unit: "%"),
+                new("tracking_jitter", "Tracking Jitter", EffectParameterKind.Float, DefaultValue: 20.0, MinValue: 0.0, MaxValue: 100.0, Step: 1.0, Unit: "%")
+            ]),
+
+        // 14. Film Grain
+        new EffectDefinition(
+            TypeId: BuiltInEffectTypes.FilmGrain,
+            DisplayName: "Film Grain",
+            Category: "Retro",
+            Description: "Organic photographic film grain with adjustable size and frame animation",
+            BackendTag: "GPU",
+            Parameters:
+            [
+                new("amount", "Amount", EffectParameterKind.Float, DefaultValue: 28.0, MinValue: 0.0, MaxValue: 100.0, Step: 1.0, Unit: "%"),
+                new("size", "Grain Size", EffectParameterKind.Float, DefaultValue: 1.5, MinValue: 0.5, MaxValue: 8.0, Step: 0.1, Unit: "px"),
+                new("animated", "Animated", EffectParameterKind.Enum, DefaultValue: 1.0, MinValue: 0.0, MaxValue: 1.0, Step: 1.0, UseSlider: false, IsAnimatable: false, EnumOptions: ["Off", "On"])
+            ]),
+
+        // 15. Pixelate / Mosaic
+        new EffectDefinition(
+            TypeId: BuiltInEffectTypes.Pixelate,
+            DisplayName: "Pixelate / Mosaic",
+            Category: "Distortion",
+            Description: "Crisp square pixel mosaic quantization",
+            BackendTag: "GPU",
+            Parameters:
+            [
+                new("block_size", "Block Size", EffectParameterKind.Float, DefaultValue: 12.0, MinValue: 1.0, MaxValue: 128.0, Step: 1.0, Unit: "px")
+            ]),
+
+        // 16. Camera Shake (UV Wiggle)
+        new EffectDefinition(
+            TypeId: BuiltInEffectTypes.CameraShake,
+            DisplayName: "Camera Shake",
+            Category: "Distortion",
+            Description: "Handheld UV wiggle with mirrored edges to prevent black border tearing",
+            BackendTag: "GPU",
+            Parameters:
+            [
+                new("amplitude_x", "Amplitude X", EffectParameterKind.Float, DefaultValue: 20.0, MinValue: 0.0, MaxValue: 200.0, Step: 0.5, Unit: "px"),
+                new("amplitude_y", "Amplitude Y", EffectParameterKind.Float, DefaultValue: 14.0, MinValue: 0.0, MaxValue: 200.0, Step: 0.5, Unit: "px"),
+                new("frequency", "Frequency", EffectParameterKind.Float, DefaultValue: 15.0, MinValue: 0.0, MaxValue: 100.0, Step: 0.5),
+                new("rotation_shake", "Rotation Shake", EffectParameterKind.Float, DefaultValue: 2.5, MinValue: 0.0, MaxValue: 45.0, Step: 0.1, Unit: "°")
             ])
     ];
 }

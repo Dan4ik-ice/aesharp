@@ -12,39 +12,39 @@
     <!-- Media Grid Card Item Style -->
     <Style Selector="ListBox.media-grid > ListBoxItem">
       <Setter Property="Padding" Value="0" />
-      <Setter Property="Margin" Value="0,0,6,6" />
+      <Setter Property="Margin" Value="0,0,8,8" />
       <Setter Property="Background" Value="Transparent" />
-      <Setter Property="CornerRadius" Value="5" />
+      <Setter Property="CornerRadius" Value="10" />
     </Style>
     <Style Selector="ListBox.media-grid > ListBoxItem /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="Transparent" />
-      <Setter Property="CornerRadius" Value="5" />
+      <Setter Property="CornerRadius" Value="10" />
     </Style>
     <Style Selector="ListBox.media-grid > ListBoxItem:pointerover Border.media-card">
-      <Setter Property="BorderBrush" Value="#484F5A" />
-      <Setter Property="Background" Value="#262A30" />
+      <Setter Property="BorderBrush" Value="#30FFFFFF" />
+      <Setter Property="Background" Value="#14FFFFFF" />
     </Style>
     <Style Selector="ListBox.media-grid > ListBoxItem:selected Border.media-card">
       <Setter Property="BorderBrush" Value="{StaticResource StudioAccentBrush}" />
-      <Setter Property="Background" Value="#282C33" />
+      <Setter Property="Background" Value="{StaticResource StudioAccentSoftBrush}" />
     </Style>
 
     <!-- Composition Card Active Border -->
     <Style Selector="Border.comp-card">
-      <Setter Property="Background" Value="{StaticResource StudioBgCanvasBrush}" />
-      <Setter Property="BorderBrush" Value="{StaticResource StudioBorderSubtleBrush}" />
+      <Setter Property="Background" Value="#0BFFFFFF" />
+      <Setter Property="BorderBrush" Value="#16FFFFFF" />
       <Setter Property="BorderThickness" Value="1" />
-      <Setter Property="CornerRadius" Value="4" />
-      <Setter Property="Padding" Value="8,6" />
+      <Setter Property="CornerRadius" Value="10" />
+      <Setter Property="Padding" Value="10,8" />
       <Setter Property="Cursor" Value="Hand" />
     </Style>
     <Style Selector="Border.comp-card:pointerover">
-      <Setter Property="Background" Value="{StaticResource StudioBgHoverBrush}" />
-      <Setter Property="BorderBrush" Value="{StaticResource StudioBorderBrush}" />
+      <Setter Property="Background" Value="#16FFFFFF" />
+      <Setter Property="BorderBrush" Value="#28FFFFFF" />
     </Style>
     <Style Selector="Border.comp-card.active-comp">
-      <Setter Property="Background" Value="{StaticResource StudioBgSelectedBrush}" />
-      <Setter Property="BorderBrush" Value="{StaticResource StudioToggleCheckedBorderBrush}" />
+      <Setter Property="Background" Value="{StaticResource StudioAccentSoftBrush}" />
+      <Setter Property="BorderBrush" Value="{StaticResource StudioAccentBorderBrush}" />
     </Style>
   </UserControl.Styles>
 
@@ -134,10 +134,6 @@
                 <MenuItem Header="Import Media..." InputGesture="Ctrl+I" Command="{Binding ImportMediaCommand}" />
                 <Separator />
                 <MenuItem Header="New Composition..." Command="{Binding CreateCompositionCommand}" />
-                <Separator />
-                <MenuItem Header="New Solid Object" Command="{Binding AddProjectAssetCommand}" CommandParameter="{x:Static domain:ProjectItemKind.Solid}" />
-                <MenuItem Header="New Text Object" Command="{Binding AddProjectAssetCommand}" CommandParameter="{x:Static domain:ProjectItemKind.Text}" />
-                <MenuItem Header="New Shape Object" Command="{Binding AddProjectAssetCommand}" CommandParameter="{x:Static domain:ProjectItemKind.Shape}" />
               </MenuFlyout>
             </Button.Flyout>
             <Path Data="{StaticResource IconPlus}"
@@ -252,11 +248,11 @@
         <!-- 4A. Refined Neutral Dashed Drop-Zone Empty State (single blue primary CTA) -->
         <Grid IsVisible="{Binding ShowEmptyMediaState}"
               Margin="10">
-          <!-- Subtle Neutral Graphite Dashed Drop-Zone Frame -->
-          <Rectangle RadiusX="8"
-                     RadiusY="8"
-                     Fill="{StaticResource StudioBgCanvasBrush}"
-                     Stroke="#3E444D"
+          <!-- Subtle Glass Dashed Drop-Zone Frame -->
+          <Rectangle RadiusX="16"
+                     RadiusY="16"
+                     Fill="#07FFFFFF"
+                     Stroke="#28FFFFFF"
                      StrokeThickness="1.2"
                      StrokeDashArray="5,3" />
 

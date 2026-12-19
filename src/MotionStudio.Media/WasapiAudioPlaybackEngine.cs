@@ -260,15 +260,28 @@ public sealed class WasapiAudioPlaybackEngine : IAudioPlaybackEngine
                     provider = new WdlResamplingSampleProvider(provider, 44100);
                 }
 
+                var remainingSeconds = Math.Max(0.01, track.Duration.TotalSeconds - Math.Max(0.0, trackOffset));
                 if (trackOffset > 0)
                 {
                     reader.CurrentTime = TimeSpan.FromSeconds(Math.Min(trackOffset, reader.TotalTime.TotalSeconds));
+                    provider = new OffsetSampleProvider(provider)
+                    {
+                        Take = TimeSpan.FromSeconds(remainingSeconds)
+                    };
                 }
                 else if (trackOffset < 0)
                 {
                     provider = new OffsetSampleProvider(provider)
                     {
-                        DelayBy = TimeSpan.FromSeconds(-trackOffset)
+                        DelayBy = TimeSpan.FromSeconds(-trackOffset),
+                        Take = TimeSpan.FromSeconds(remainingSeconds)
+                    };
+                }
+                else
+                {
+                    provider = new OffsetSampleProvider(provider)
+                    {
+                        Take = TimeSpan.FromSeconds(remainingSeconds)
                     };
                 }
 

@@ -1,0 +1,592 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:MotionStudio.UI.ViewModels"
+        xmlns:models="using:MotionStudio.UI.Models"
+        xmlns:core="using:MotionStudio.Core"
+        xmlns:domain="using:MotionStudio.Domain"
+        xmlns:controls="using:MotionStudio.UI.Views.Controls"
+        x:Class="MotionStudio.UI.Views.Dialogs.ExportDialog"
+        x:DataType="vm:ExportDialogViewModel"
+        x:Name="ExportRoot"
+        Title="MotCut — Export &amp; Render Queue"
+        Width="1120"
+        Height="720"
+        MinWidth="960"
+        MinHeight="560"
+        WindowStartupLocation="CenterOwner"
+        Background="{StaticResource StudioBgDeepBrush}">
+  <Window.Styles>
+    <!-- Section heading inside settings column -->
+    <Style Selector="TextBlock.export-section">
+      <Setter Property="FontSize" Value="10" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="LetterSpacing" Value="0.7" />
+      <Setter Property="Foreground" Value="{StaticResource StudioTextMutedBrush}" />
+      <Setter Property="Margin" Value="0,0,0,8" />
+    </Style>
+    <Style Selector="TextBlock.field-label">
+      <Setter Property="FontSize" Value="11" />
+      <Setter Property="Foreground" Value="{StaticResource StudioTextSecondaryBrush}" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="TextBlock.hint">
+      <Setter Property="FontSize" Value="10.5" />
+      <Setter Property="Foreground" Value="{StaticResource StudioTextMutedBrush}" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+
+    <!-- Format segmented cards -->
+    <Style Selector="Button.format-card">
+      <Setter Property="Background" Value="#0EFFFFFF" />
+      <Setter Property="BorderBrush" Value="#18FFFFFF" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="12" />
+      <Setter Property="Padding" Value="12,10" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Left" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Button.format-card:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="#1AFFFFFF" />
+      <Setter Property="BorderBrush" Value="#30FFFFFF" />
+    </Style>
+    <Style Selector="Button.format-card.active /template/ ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource StudioAccentSoftBrush}" />
+      <Setter Property="BorderBrush" Value="{StaticResource StudioAccentBrush}" />
+    </Style>
+
+    <!-- Job card -->
+    <Style Selector="Border.job-card">
+      <Setter Property="Background" Value="{StaticResource StudioBgPanelBrush}" />
+      <Setter Property="BorderBrush" Value="{StaticResource StudioIslandBorderBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="12" />
+      <Setter Property="Padding" Value="14,11" />
+      <Setter Property="Margin" Value="0,0,0,8" />
+    </Style>
+    <Style Selector="Border.job-card.rendering">
+      <Setter Property="BorderBrush" Value="{StaticResource StudioAccentBorderBrush}" />
+    </Style>
+
+    <!-- State badges -->
+    <Style Selector="Border.state-badge">
+      <Setter Property="CornerRadius" Value="3" />
+      <Setter Property="Padding" Value="6,1" />
+      <Setter Property="Background" Value="{StaticResource StudioBgControlBrush}" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Border.state-badge.rendering">
+      <Setter Property="Background" Value="{StaticResource StudioAccentSoftBrush}" />
+    </Style>
+    <Style Selector="Border.state-badge.completed">
+      <Setter Property="Background" Value="{StaticResource StudioSuccessSoftBrush}" />
+    </Style>
+    <Style Selector="Border.state-badge.failed">
+      <Setter Property="Background" Value="{StaticResource StudioDangerSoftBrush}" />
+    </Style>
+    <Style Selector="Border.state-badge > TextBlock">
+      <Setter Property="FontSize" Value="10" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Foreground" Value="{StaticResource StudioTextSecondaryBrush}" />
+    </Style>
+    <Style Selector="Border.state-badge.rendering > TextBlock">
+      <Setter Property="Foreground" Value="{StaticResource StudioAccentHoverBrush}" />
+    </Style>
+    <Style Selector="Border.state-badge.completed > TextBlock">
+      <Setter Property="Foreground" Value="{StaticResource StudioSuccessBrush}" />
+    </Style>
+    <Style Selector="Border.state-badge.failed > TextBlock">
+      <Setter Property="Foreground" Value="{StaticResource StudioDangerBrush}" />
+    </Style>
+
+    <!-- Slim progress bar -->
+    <Style Selector="ProgressBar.render-progress">
+      <Setter Property="Height" Value="4" />
+      <Setter Property="MinHeight" Value="4" />
+      <Setter Property="CornerRadius" Value="2" />
+      <Setter Property="Background" Value="{StaticResource StudioBgControlBrush}" />
+      <Setter Property="Foreground" Value="{StaticResource StudioAccentBrush}" />
+    </Style>
+    <Style Selector="ProgressBar.render-progress.completed">
+      <Setter Property="Foreground" Value="{StaticResource StudioSuccessBrush}" />
+    </Style>
+    <Style Selector="ProgressBar.render-progress.failed">
+      <Setter Property="Foreground" Value="{StaticResource StudioDangerBrush}" />
+    </Style>
+    <Style Selector="ProgressBar.render-progress.idle">
+      <Setter Property="Foreground" Value="#4B525E" />
+    </Style>
+
+    <Style Selector="CheckBox.studio-check">
+      <Setter Property="FontSize" Value="11" />
+      <Setter Property="Foreground" Value="{StaticResource StudioTextPrimaryBrush}" />
+      <Setter Property="MinHeight" Value="22" />
+    </Style>
+  </Window.Styles>
+
+  <Grid RowDefinitions="Auto,*">
+    <!-- Header -->
+    <Border Grid.Row="0"
+            Background="{StaticResource StudioBgHeaderBrush}"
+            BorderBrush="{StaticResource StudioBorderBrush}"
+            BorderThickness="0,0,0,1"
+            Padding="16,10">
+      <Grid ColumnDefinitions="Auto,*,Auto">
+        <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+          <controls:MotCutLogo WordmarkFontSize="14.5" DotSize="5.5" DotSpacing="3.5" WordmarkToDotsSpacing="6" />
+          <Border Width="1" Height="18" Background="{StaticResource StudioBorderBrush}" VerticalAlignment="Center" />
+          <StackPanel Spacing="1">
+            <TextBlock Text="Export &amp; Render Queue" FontSize="13.5" FontWeight="SemiBold"
+                       Foreground="{StaticResource StudioTextPrimaryBrush}" />
+            <TextBlock Text="{Binding SelectedCompositionSummary}" FontSize="11"
+                       Foreground="{StaticResource StudioTextSecondaryBrush}" />
+          </StackPanel>
+        </StackPanel>
+        <TextBlock Grid.Column="2"
+                   Text="{Binding QueueSummaryText}"
+                   FontSize="11"
+                   Foreground="{StaticResource StudioTextMutedBrush}"
+                   VerticalAlignment="Center" />
+      </Grid>
+    </Border>
+
+    <Grid Grid.Row="1" ColumnDefinitions="420,1,*">
+      <!-- ================= LEFT: Export Settings ================= -->
+      <Grid Grid.Column="0" RowDefinitions="*,Auto" Background="{StaticResource StudioBgPanelBrush}">
+        <ScrollViewer Grid.Row="0" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+          <StackPanel Margin="16,14,16,16" Spacing="18">
+
+            <!-- Composition -->
+            <StackPanel>
+              <TextBlock Classes="export-section" Text="COMPOSITION" />
+              <ComboBox Classes="studio-combo"
+                        HorizontalAlignment="Stretch"
+                        ItemsSource="{Binding AvailableCompositions}"
+                        SelectedItem="{Binding SelectedComposition}"
+                        ToolTip.Tip="Composition to render">
+                <ComboBox.ItemTemplate>
+                  <DataTemplate x:DataType="domain:Composition">
+                    <TextBlock Text="{Binding Name}" />
+                  </DataTemplate>
+                </ComboBox.ItemTemplate>
+              </ComboBox>
+            </StackPanel>
+
+            <!-- Format -->
+            <StackPanel>
+              <TextBlock Classes="export-section" Text="FORMAT" />
+              <Grid ColumnDefinitions="*,6,*,6,*">
+                <Button Grid.Column="0" Classes="format-card" Classes.active="{Binding IsMp4Format}"
+                        Command="{Binding SelectFormatCommand}" CommandParameter="{x:Static core:ExportFormat.Mp4}"
+                        ToolTip.Tip="H.264 / H.265 video with muxed AAC audio">
+                  <StackPanel Spacing="2">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                      <Path Data="{StaticResource IconFootage}" Width="12" Height="12" Stretch="Uniform"
+                            Stroke="{StaticResource StudioTextPrimaryBrush}" StrokeThickness="1.35" />
+                      <TextBlock Text="MP4" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource StudioTextPrimaryBrush}" />
+                    </StackPanel>
+                    <TextBlock Text="Video + Audio" FontSize="10" Foreground="{StaticResource StudioTextMutedBrush}" />
+                  </StackPanel>
+                </Button>
+                <Button Grid.Column="2" Classes="format-card" Classes.active="{Binding IsPngSequenceFormat}"
+                        Command="{Binding SelectFormatCommand}" CommandParameter="{x:Static core:ExportFormat.PngSequence}"
+                        ToolTip.Tip="Numbered PNG frames, optional alpha transparency">
+                  <StackPanel Spacing="2">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                      <Path Data="{StaticResource IconImage}" Width="12" Height="12" Stretch="Uniform"
+                            Stroke="{StaticResource StudioTextPrimaryBrush}" StrokeThickness="1.35" />
+                      <TextBlock Text="PNG Sequence" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource StudioTextPrimaryBrush}" />
+                    </StackPanel>
+                    <TextBlock Text="Frames + Alpha" FontSize="10" Foreground="{StaticResource StudioTextMutedBrush}" />
+                  </StackPanel>
+                </Button>
+                <Button Grid.Column="4" Classes="format-card" Classes.active="{Binding IsWavFormat}"
+                        Command="{Binding SelectFormatCommand}" CommandParameter="{x:Static core:ExportFormat.Wav}"
+                        ToolTip.Tip="Uncompressed 16-bit PCM mix of all audio layers">
+                  <StackPanel Spacing="2">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                      <Path Data="{StaticResource IconWaveform}" Width="12" Height="12" Stretch="Uniform"
+                            Stroke="{StaticResource StudioTextPrimaryBrush}" StrokeThickness="1.35" StrokeLineCap="Round" />
+                      <TextBlock Text="WAV" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource StudioTextPrimaryBrush}" />
+                    </StackPanel>
+                    <TextBlock Text="PCM Audio" FontSize="10" Foreground="{StaticResource StudioTextMutedBrush}" />
+                  </StackPanel>
+                </Button>
+              </Grid>
+            </StackPanel>
+
+            <!-- Output -->
+            <StackPanel Spacing="6">
+              <TextBlock Classes="export-section" Text="OUTPUT" Margin="0,0,0,2" />
+              <TextBlock Classes="field-label" Text="{Binding OutputPathLabel}" />
+              <Grid ColumnDefinitions="*,6,Auto">
+                <TextBox Classes="studio-input"
+                         Text="{Binding OutputPath}"
+                         Watermark="Choose where to save the export"
+                         ToolTip.Tip="{Binding OutputPath}" />
+                <Button Grid.Column="2" Classes="studio-btn" Content="Browse..."
+                        Command="{Binding BrowseOutputCommand}"
+                        ToolTip.Tip="Choose output location" />
+              </Grid>
+              <TextBlock Classes="hint"
+                         IsVisible="{Binding IsPngSequenceFormat}"
+                         Text="Frames are written as name_00000.png, name_00001.png, … inside this folder." />
+            </StackPanel>
+
+            <!-- Video -->
+            <StackPanel Spacing="10" IsVisible="{Binding IsVideoSettingsVisible}">
+              <TextBlock Classes="export-section" Text="VIDEO" Margin="0" />
+
+              <StackPanel Spacing="6">
+                <TextBlock Classes="field-label" Text="Resolution" />
+                <WrapPanel Orientation="Horizontal">
+                  <Button Classes="chip-btn" Classes.active="{Binding MatchCompositionResolution}" Margin="0,0,4,4"
+                          Content="Match Comp" Command="{Binding ApplyResolutionPresetCommand}" CommandParameter="Match" />
+                  <Button Classes="chip-btn" Margin="0,0,4,4" Content="1080p"
+                          Command="{Binding ApplyResolutionPresetCommand}" CommandParameter="1080p" />
+                  <Button Classes="chip-btn" Margin="0,0,4,4" Content="720p"
+                          Command="{Binding ApplyResolutionPresetCommand}" CommandParameter="720p" />
+                  <Button Classes="chip-btn" Margin="0,0,4,4" Content="4K UHD"
+                          Command="{Binding ApplyResolutionPresetCommand}" CommandParameter="4K" />
+                  <Button Classes="chip-btn" Margin="0,0,4,4" Content="9:16 Vertical"
+                          Command="{Binding ApplyResolutionPresetCommand}" CommandParameter="Vertical" />
+                </WrapPanel>
+                <Grid ColumnDefinitions="*,20,*">
+                  <NumericUpDown Classes="studio-num" Minimum="16" Maximum="4096" Increment="2" FormatString="0"
+                                 Value="{Binding ExportWidth}" IsEnabled="{Binding IsCustomResolutionEnabled}"
+                                 ToolTip.Tip="Width (px)" />
+                  <TextBlock Grid.Column="1" Text="×" HorizontalAlignment="Center" VerticalAlignment="Center"
+                             Foreground="{StaticResource StudioTextMutedBrush}" />
+                  <NumericUpDown Grid.Column="2" Classes="studio-num" Minimum="16" Maximum="4096" Increment="2" FormatString="0"
+                                 Value="{Binding ExportHeight}" IsEnabled="{Binding IsCustomResolutionEnabled}"
+                                 ToolTip.Tip="Height (px)" />
+                </Grid>
+              </StackPanel>
+
+              <Grid ColumnDefinitions="110,*">
+                <TextBlock Classes="field-label" Text="Frame Rate (fps)" />
+                <NumericUpDown Grid.Column="1" Classes="studio-num" Minimum="1" Maximum="240" Increment="1" FormatString="0.###"
+                               Value="{Binding ExportFrameRate}" />
+              </Grid>
+
+              <!-- MP4 codec & quality -->
+              <StackPanel Spacing="10" IsVisible="{Binding IsMp4Format}">
+                <Grid ColumnDefinitions="110,*">
+                  <TextBlock Classes="field-label" Text="Codec" />
+                  <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4">
+                    <Button Classes="chip-btn" Classes.active="{Binding IsH264Selected}" Content="H.264 (libx264)"
+                            Command="{Binding SelectVideoCodecCommand}" CommandParameter="{x:Static core:ExportVideoCodec.H264}"
+                            ToolTip.Tip="Maximum compatibility" />
+                    <Button Classes="chip-btn" Classes.active="{Binding IsH265Selected}" Content="H.265 (libx265)"
+                            Command="{Binding SelectVideoCodecCommand}" CommandParameter="{x:Static core:ExportVideoCodec.H265}"
+                            ToolTip.Tip="Smaller files at the same quality" />
+                  </StackPanel>
+                </Grid>
+
+                <Grid ColumnDefinitions="110,*">
+                  <TextBlock Classes="field-label" Text="Rate Control" />
+                  <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4">
+                    <Button Classes="chip-btn" Classes.active="{Binding IsCrfMode}" Content="Quality (CRF)"
+                            Command="{Binding SelectRateControlCommand}" CommandParameter="{x:Static core:ExportRateControlMode.Crf}" />
+                    <Button Classes="chip-btn" Classes.active="{Binding IsBitrateMode}" Content="Bitrate (Mbps)"
+                            Command="{Binding SelectRateControlCommand}" CommandParameter="{x:Static core:ExportRateControlMode.BitrateMbps}" />
+                  </StackPanel>
+                </Grid>
+
+                <StackPanel Spacing="2" IsVisible="{Binding IsCrfMode}">
+                  <Grid ColumnDefinitions="110,*,44">
+                    <TextBlock Classes="field-label" Text="CRF" />
+                    <Slider Grid.Column="1" Classes="studio-slider" Minimum="0" Maximum="51"
+                            IsSnapToTickEnabled="True" TickFrequency="1"
+                            Value="{Binding CrfValue}" ToolTip.Tip="Lower = higher quality, larger file" />
+                    <TextBlock Grid.Column="2" Classes="tabular-readout" HorizontalAlignment="Right"
+                               Text="{Binding CrfValue}" />
+                  </Grid>
+                  <TextBlock Classes="hint" Margin="110,0,0,0" Text="{Binding CrfQualityHint}" />
+                </StackPanel>
+
+                <Grid ColumnDefinitions="110,*" IsVisible="{Binding IsBitrateMode}">
+                  <TextBlock Classes="field-label" Text="Bitrate (Mbps)" />
+                  <NumericUpDown Grid.Column="1" Classes="studio-num" Minimum="0.2" Maximum="250" Increment="0.5" FormatString="0.0"
+                                 Value="{Binding VideoBitrateMbps}" />
+                </Grid>
+              </StackPanel>
+
+              <!-- PNG alpha -->
+              <StackPanel Spacing="2" IsVisible="{Binding IsPngSequenceFormat}">
+                <CheckBox Classes="studio-check" Content="Include alpha channel (transparent background)"
+                          IsChecked="{Binding IncludeAlpha}" />
+                <TextBlock Classes="hint" Margin="28,0,0,0"
+                           Text="Areas without layers export fully transparent (RGBA). Disable for an opaque studio background." />
+              </StackPanel>
+            </StackPanel>
+
+            <!-- Audio -->
+            <StackPanel Spacing="10" IsVisible="{Binding IsAudioSettingsVisible}">
+              <TextBlock Classes="export-section" Text="AUDIO" Margin="0" />
+
+              <CheckBox Classes="studio-check" Content="Include audio track"
+                        IsChecked="{Binding EnableAudio}"
+                        IsVisible="{Binding IsMp4Format}" />
+
+              <StackPanel Spacing="10" IsEnabled="{Binding AreAudioParametersEnabled}">
+                <Grid ColumnDefinitions="110,*">
+                  <TextBlock Classes="field-label" Text="Sample Rate" />
+                  <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4">
+                    <Button Classes="chip-btn" Classes.active="{Binding Is48kHz}" Content="48 kHz"
+                            Command="{Binding SelectSampleRateCommand}" CommandParameter="48000" />
+                    <Button Classes="chip-btn" Classes.active="{Binding Is441kHz}" Content="44.1 kHz"
+                            Command="{Binding SelectSampleRateCommand}" CommandParameter="44100" />
+                  </StackPanel>
+                </Grid>
+
+                <Grid ColumnDefinitions="110,*">
+                  <TextBlock Classes="field-label" Text="Channels" />
+                  <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4">
+                    <Button Classes="chip-btn" Classes.active="{Binding IsStereo}" Content="Stereo"
+                            Command="{Binding SelectAudioChannelsCommand}" CommandParameter="{x:Static core:ExportAudioChannels.Stereo}" />
+                    <Button Classes="chip-btn" Classes.active="{Binding IsMono}" Content="Mono"
+                            Command="{Binding SelectAudioChannelsCommand}" CommandParameter="{x:Static core:ExportAudioChannels.Mono}" />
+                  </StackPanel>
+                </Grid>
+
+                <Grid ColumnDefinitions="110,*" IsVisible="{Binding IsMp4Format}">
+                  <TextBlock Classes="field-label" Text="AAC Bitrate" />
+                  <ComboBox Grid.Column="1" Classes="studio-combo" HorizontalAlignment="Stretch"
+                            ItemsSource="{Binding AudioBitrateChoices}"
+                            SelectedItem="{Binding AudioBitrateKbps}">
+                    <ComboBox.ItemTemplate>
+                      <DataTemplate x:DataType="x:Int32">
+                        <TextBlock Text="{Binding StringFormat='{}{0} kbps'}" />
+                      </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                  </ComboBox>
+                </Grid>
+              </StackPanel>
+            </StackPanel>
+          </StackPanel>
+        </ScrollViewer>
+
+        <!-- Settings footer actions -->
+        <Border Grid.Row="1"
+                BorderBrush="{StaticResource StudioBorderBrush}"
+                BorderThickness="0,1,0,0"
+                Background="{StaticResource StudioBgHeaderBrush}"
+                Padding="16,10">
+          <StackPanel Spacing="8">
+            <Border IsVisible="{Binding HasValidationError}"
+                    Background="{StaticResource StudioDangerSoftBrush}"
+                    CornerRadius="3"
+                    Padding="8,5">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <Path Data="{StaticResource IconAlert}" Width="12" Height="12" Stretch="Uniform"
+                      Stroke="{StaticResource StudioDangerBrush}" StrokeThickness="1.4" StrokeLineCap="Round"
+                      VerticalAlignment="Top" Margin="0,1,0,0" />
+                <TextBlock Text="{Binding ValidationErrorMessage}" FontSize="11"
+                           Foreground="{StaticResource StudioDangerBrush}" TextWrapping="Wrap" MaxWidth="350" />
+              </StackPanel>
+            </Border>
+            <Grid ColumnDefinitions="Auto,*,Auto,6,Auto">
+              <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                <TextBlock Classes="field-label" Text="Priority" />
+                <ComboBox Classes="studio-combo" Width="92"
+                          ItemsSource="{Binding PriorityChoices}"
+                          SelectedItem="{Binding NewJobPriority}"
+                          ToolTip.Tip="Higher priority jobs render first" />
+              </StackPanel>
+              <Button Grid.Column="2" Classes="studio-btn"
+                      Command="{Binding AddToQueueCommand}"
+                      IsEnabled="{Binding CanEnqueueJob}"
+                      ToolTip.Tip="Add this export to the Render Queue without starting it">
+                <StackPanel Orientation="Horizontal" Spacing="5">
+                  <Path Data="{StaticResource IconQueue}" Width="11" Height="11" Stretch="Uniform"
+                        Stroke="{StaticResource StudioTextSecondaryBrush}" StrokeThickness="1.4" StrokeLineCap="Round" />
+                  <TextBlock Text="Add to Queue" />
+                </StackPanel>
+              </Button>
+              <Button Grid.Column="4" Classes="studio-btn-accent"
+                      Command="{Binding ExportNowCommand}"
+                      IsEnabled="{Binding CanEnqueueJob}"
+                      ToolTip.Tip="Add to queue and start rendering immediately">
+                <StackPanel Orientation="Horizontal" Spacing="5">
+                  <Path Data="{StaticResource IconExport}" Width="11" Height="11" Stretch="Uniform"
+                        Stroke="#FFFFFF" StrokeThickness="1.5" StrokeLineCap="Round" StrokeJoin="Round" />
+                  <TextBlock Text="Export Now" />
+                </StackPanel>
+              </Button>
+            </Grid>
+          </StackPanel>
+        </Border>
+      </Grid>
+
+      <Border Grid.Column="1" Background="{StaticResource StudioBorderBrush}" />
+
+      <!-- ================= RIGHT: Render Queue ================= -->
+      <Grid Grid.Column="2" RowDefinitions="Auto,*">
+        <Border Grid.Row="0"
+                Background="{StaticResource StudioBgPanelBrush}"
+                BorderBrush="{StaticResource StudioBorderSubtleBrush}"
+                BorderThickness="0,0,0,1"
+                Padding="14,8">
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+              <TextBlock Classes="panel-title" Text="Render Queue" />
+              <TextBlock Text="{Binding Jobs.Count, StringFormat='{}{0} jobs'}" FontSize="10.5"
+                         Foreground="{StaticResource StudioTextMutedBrush}" VerticalAlignment="Center" />
+            </StackPanel>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
+              <Button Classes="studio-btn" Content="Clear Finished"
+                      Command="{Binding ClearFinishedJobsCommand}"
+                      IsEnabled="{Binding HasFinishedJobs}"
+                      ToolTip.Tip="Remove completed, canceled and failed jobs" />
+              <Button Classes="studio-btn"
+                      Command="{Binding CancelActiveJobCommand}"
+                      IsEnabled="{Binding CanCancelActive}"
+                      ToolTip.Tip="Stop the job that is currently rendering">
+                <StackPanel Orientation="Horizontal" Spacing="5">
+                  <Path Data="{StaticResource IconStop}" Width="9" Height="9" Stretch="Uniform"
+                        Fill="{StaticResource StudioTextSecondaryBrush}" />
+                  <TextBlock Text="Cancel Active" />
+                </StackPanel>
+              </Button>
+              <Button Classes="studio-btn-accent"
+                      Command="{Binding StartQueueCommand}"
+                      IsEnabled="{Binding CanStartQueue}"
+                      ToolTip.Tip="Render all queued jobs in priority order">
+                <StackPanel Orientation="Horizontal" Spacing="5">
+                  <Path Data="{StaticResource IconPlay}" Width="9" Height="9" Stretch="Uniform" Fill="#FFFFFF" />
+                  <TextBlock Text="Start Queue" />
+                </StackPanel>
+              </Button>
+            </StackPanel>
+          </Grid>
+        </Border>
+
+        <!-- Empty state -->
+        <StackPanel Grid.Row="1"
+                    IsVisible="{Binding IsQueueEmpty}"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    Spacing="8"
+                    MaxWidth="320">
+          <Border Width="44" Height="44" CornerRadius="22" HorizontalAlignment="Center"
+                  Background="{StaticResource StudioBgControlBrush}"
+                  BorderBrush="{StaticResource StudioBorderBrush}" BorderThickness="1">
+            <Path Data="{StaticResource IconQueue}" Width="18" Height="18" Stretch="Uniform"
+                  Stroke="{StaticResource StudioTextSecondaryBrush}" StrokeThickness="1.4" StrokeLineCap="Round" />
+          </Border>
+          <TextBlock Text="Render Queue is empty" FontSize="13" FontWeight="SemiBold"
+                     HorizontalAlignment="Center" Foreground="{StaticResource StudioTextPrimaryBrush}" />
+          <TextBlock Text="Configure an export on the left, then choose Add to Queue to batch several renders or Export Now to start immediately."
+                     FontSize="11" TextAlignment="Center" TextWrapping="Wrap"
+                     Foreground="{StaticResource StudioTextSecondaryBrush}" />
+        </StackPanel>
+
+        <ScrollViewer Grid.Row="1" IsVisible="{Binding !IsQueueEmpty}" VerticalScrollBarVisibility="Auto">
+          <ItemsControl ItemsSource="{Binding Jobs}" Margin="12,10">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="models:RenderQueueJobItemViewModel">
+                <Border Classes="job-card" Classes.rendering="{Binding IsRendering}">
+                  <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto">
+                    <!-- Title row -->
+                    <StackPanel Grid.Row="0" Grid.Column="0" Orientation="Horizontal" Spacing="8">
+                      <TextBlock Text="{Binding CompositionName}" FontSize="12" FontWeight="SemiBold"
+                                 Foreground="{StaticResource StudioTextPrimaryBrush}" VerticalAlignment="Center"
+                                 TextTrimming="CharacterEllipsis" MaxWidth="220" />
+                      <Border Classes="state-badge">
+                        <TextBlock Text="{Binding FormatBadgeText}" />
+                      </Border>
+                      <Border Classes="state-badge"
+                              Classes.rendering="{Binding IsRendering}"
+                              Classes.completed="{Binding IsCompleted}"
+                              Classes.failed="{Binding IsFailed}">
+                        <TextBlock Text="{Binding StateLabel}" />
+                      </Border>
+                    </StackPanel>
+
+                    <!-- Row actions -->
+                    <StackPanel Grid.Row="0" Grid.RowSpan="2" Grid.Column="1" Orientation="Horizontal" Spacing="1"
+                                VerticalAlignment="Top">
+                      <Button Classes="chip-btn" Classes.active="{Binding IsHighPriority}"
+                              Content="{Binding PriorityLabel}" MinWidth="58" Margin="0,0,4,0"
+                              Command="{Binding #ExportRoot.((vm:ExportDialogViewModel)DataContext).CycleJobPriorityCommand}"
+                              CommandParameter="{Binding}"
+                              ToolTip.Tip="Priority (click to cycle High → Low → Normal)" />
+                      <Button Classes="icon-btn"
+                              Command="{Binding #ExportRoot.((vm:ExportDialogViewModel)DataContext).MoveJobUpCommand}"
+                              CommandParameter="{Binding}" ToolTip.Tip="Move up">
+                        <Path Data="{StaticResource IconArrowUp}" Width="11" Height="11" Stretch="Uniform"
+                              Stroke="{StaticResource StudioTextSecondaryBrush}" StrokeThickness="1.4" StrokeLineCap="Round" />
+                      </Button>
+                      <Button Classes="icon-btn"
+                              Command="{Binding #ExportRoot.((vm:ExportDialogViewModel)DataContext).MoveJobDownCommand}"
+                              CommandParameter="{Binding}" ToolTip.Tip="Move down">
+                        <Path Data="{StaticResource IconArrowDown}" Width="11" Height="11" Stretch="Uniform"
+                              Stroke="{StaticResource StudioTextSecondaryBrush}" StrokeThickness="1.4" StrokeLineCap="Round" />
+                      </Button>
+                      <Button Classes="icon-btn" IsVisible="{Binding CanRetry}"
+                              Command="{Binding #ExportRoot.((vm:ExportDialogViewModel)DataContext).RetryJobCommand}"
+                              CommandParameter="{Binding}" ToolTip.Tip="Retry this job">
+                        <Path Data="{StaticResource IconReset}" Width="11" Height="11" Stretch="Uniform"
+                              Stroke="{StaticResource StudioTextSecondaryBrush}" StrokeThickness="1.4" StrokeLineCap="Round" />
+                      </Button>
+                      <Button Classes="icon-btn" IsVisible="{Binding CanCancel}"
+                              Command="{Binding #ExportRoot.((vm:ExportDialogViewModel)DataContext).CancelJobCommand}"
+                              CommandParameter="{Binding}" ToolTip.Tip="Cancel this job">
+                        <Path Data="{StaticResource IconStop}" Width="9" Height="9" Stretch="Uniform"
+                              Fill="{StaticResource StudioTextSecondaryBrush}" />
+                      </Button>
+                      <Button Classes="icon-btn" IsEnabled="{Binding CanRemove}"
+                              Command="{Binding #ExportRoot.((vm:ExportDialogViewModel)DataContext).RemoveJobCommand}"
+                              CommandParameter="{Binding}" ToolTip.Tip="Remove from queue">
+                        <Path Data="{StaticResource IconTrash}" Width="11" Height="11" Stretch="Uniform"
+                              Stroke="{StaticResource StudioTextSecondaryBrush}" StrokeThickness="1.4" StrokeLineCap="Round" />
+                      </Button>
+                    </StackPanel>
+
+                    <!-- Specs + output -->
+                    <TextBlock Grid.Row="1" Grid.Column="0" Margin="0,3,0,0"
+                               Text="{Binding SpecSummaryText}" FontSize="10.5"
+                               Foreground="{StaticResource StudioTextSecondaryBrush}" />
+                    <TextBlock Grid.Row="2" Grid.ColumnSpan="2" Margin="0,2,0,8"
+                               Text="{Binding OutputPath}" FontSize="10.5"
+                               Foreground="{StaticResource StudioTextMutedBrush}"
+                               TextTrimming="CharacterEllipsis"
+                               ToolTip.Tip="{Binding OutputPath}" />
+
+                    <!-- Progress -->
+                    <ProgressBar Grid.Row="3" Grid.ColumnSpan="2"
+                                 Classes="render-progress"
+                                 Classes.completed="{Binding IsCompleted}"
+                                 Classes.failed="{Binding IsFailed}"
+                                 Classes.idle="{Binding IsQueued}"
+                                 Minimum="0" Maximum="100"
+                                 Value="{Binding Percentage}" />
+
+                    <Grid Grid.Row="4" Grid.ColumnSpan="2" ColumnDefinitions="Auto,*,Auto" Margin="0,6,0,0">
+                      <TextBlock Classes="tabular-readout" FontSize="10.5"
+                                 Foreground="{StaticResource StudioTextSecondaryBrush}"
+                                 Text="{Binding FrameCounterText}" />
+                      <TextBlock Grid.Column="1" Margin="12,0" FontSize="10.5"
+                                 Foreground="{StaticResource StudioTextMutedBrush}"
+                                 Text="{Binding TimingText}" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Grid.Column="2" Classes="tabular-readout" FontSize="10.5"
+                                 Text="{Binding PercentageText}" />
+                    </Grid>
+
+                    <Border Grid.Row="5" Grid.ColumnSpan="2" IsVisible="{Binding HasError}"
+                            Margin="0,6,0,0" Padding="8,5" CornerRadius="3"
+                            Background="{StaticResource StudioDangerSoftBrush}">
+                      <SelectableTextBlock Text="{Binding ErrorMessage}" FontSize="10.5" TextWrapping="Wrap"
+                                           Foreground="{StaticResource StudioDangerBrush}" />
+                    </Border>
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
+      </Grid>
+    </Grid>
+  </Grid>
+</Window>

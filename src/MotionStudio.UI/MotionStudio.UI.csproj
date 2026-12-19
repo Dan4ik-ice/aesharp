@@ -10,6 +10,7 @@
     <ProjectReference Include="..\MotionStudio.Application\MotionStudio.Application.csproj" />
     <ProjectReference Include="..\MotionStudio.Core\MotionStudio.Core.csproj" />
     <ProjectReference Include="..\MotionStudio.Domain\MotionStudio.Domain.csproj" />
+    <ProjectReference Include="..\MotionStudio.Export\MotionStudio.Export.csproj" />
     <ProjectReference Include="..\MotionStudio.Media\MotionStudio.Media.csproj" />
     <ProjectReference Include="..\MotionStudio.Rendering\MotionStudio.Rendering.csproj" />
   </ItemGroup>

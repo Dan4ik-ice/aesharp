@@ -10,13 +10,14 @@ using MotionStudio.UI.Services;
 
 namespace MotionStudio.UI.ViewModels;
 
-public sealed partial class PropertiesPanelViewModel : ObservableObject
+public sealed partial class PropertiesPanelViewModel : ObservableObject, IDisposable
 {
     private readonly IProjectSessionService _session;
     private readonly IPlaybackService _playback;
     private readonly IStudioStatusService _statusService;
     private readonly Dictionary<(Guid LayerId, AnimatedPropertyType PropertyType, long Frame), double> _pendingEdits = [];
     private int _frameNotifyPending;
+    private bool _disposed;
 
     [ObservableProperty]
     private bool _isUniformScaleLinked = true;
@@ -195,56 +196,88 @@ public sealed partial class PropertiesPanelViewModel : ObservableObject
         _playback = playback;
         _statusService = statusService;
 
-        _session.SelectedLayerChanged += (_, _) => UiThread.Run(() =>
-        {
-            _pendingEdits.Clear();
-            NotifyAllProperties();
-        });
-        _session.LayersChanged += (_, _) => UiThread.Run(NotifyAllProperties);
-        _session.ActiveCompositionChanged += (_, _) => UiThread.Run(() =>
-        {
-            _pendingEdits.Clear();
-            NotifyAllProperties();
-        });
-        _session.ProjectStateChanged += (_, _) => UiThread.Run(() =>
-        {
-            _pendingEdits.Clear();
-            NotifyAllProperties();
-        });
-        _session.AnimationChanged += (_, _) => UiThread.Run(NotifyAllProperties);
-        _session.EffectsChanged += (_, _) => UiThread.Run(NotifyAllProperties);
+        _session.SelectedLayerChanged += OnSessionSelectionOrProjectChanged;
+        _session.LayersChanged += OnSessionLayersOrEffectsChanged;
+        _session.ActiveCompositionChanged += OnSessionSelectionOrProjectChanged;
+        _session.ProjectStateChanged += OnSessionSelectionOrProjectChanged;
+        _session.AnimationChanged += OnSessionLayersOrEffectsChanged;
+        _session.EffectsChanged += OnSessionLayersOrEffectsChanged;
 
         SyncAppliedEffects();
 
-        _playback.FrameChanged += (_, _) =>
-        {
-            if (_playback.IsPlaying && !HasAnimatedSelectedLayer())
-            {
-                return;
-            }
+        _playback.FrameChanged += OnPlaybackFrameChanged;
+        _playback.PlaybackStateChanged += OnPlaybackStateChanged;
+    }
 
-            if (Interlocked.Exchange(ref _frameNotifyPending, 1) == 0)
-            {
-                UiThread.Run(() =>
-                {
-                    Interlocked.Exchange(ref _frameNotifyPending, 0);
-                    _pendingEdits.Clear();
-                    NotifyAllProperties();
-                });
-            }
-        };
-
-        _playback.PlaybackStateChanged += (_, _) =>
+    private void OnSessionSelectionOrProjectChanged(object? sender, EventArgs e)
+    {
+        if (!_disposed)
         {
-            if (!_playback.IsPlaying)
+            UiThread.Run(() =>
             {
-                UiThread.Run(() =>
+                if (_disposed)
                 {
-                    _pendingEdits.Clear();
+                    return;
+                }
+
+                _pendingEdits.Clear();
+                NotifyAllProperties();
+            });
+        }
+    }
+
+    private void OnSessionLayersOrEffectsChanged(object? sender, EventArgs e)
+    {
+        if (!_disposed)
+        {
+            UiThread.Run(() =>
+            {
+                if (!_disposed)
+                {
                     NotifyAllProperties();
-                });
-            }
-        };
+                }
+            });
+        }
+    }
+
+    private void OnPlaybackFrameChanged(object? sender, EventArgs e)
+    {
+        if (_disposed || (_playback.IsPlaying && !HasAnimatedSelectedLayer()))
+        {
+            return;
+        }
+
+        if (Interlocked.Exchange(ref _frameNotifyPending, 1) == 0)
+        {
+            UiThread.Run(() =>
+            {
+                Interlocked.Exchange(ref _frameNotifyPending, 0);
+                if (_disposed)
+                {
+                    return;
+                }
+
+                _pendingEdits.Clear();
+                NotifyAllProperties();
+            });
+        }
+    }
+
+    private void OnPlaybackStateChanged(object? sender, EventArgs e)
+    {
+        if (!_disposed && !_playback.IsPlaying)
+        {
+            UiThread.Run(() =>
+            {
+                if (_disposed)
+                {
+                    return;
+                }
+
+                _pendingEdits.Clear();
+                NotifyAllProperties();
+            });
+        }
     }
 
     private bool HasAnimatedSelectedLayer()
@@ -597,5 +630,24 @@ public sealed partial class PropertiesPanelViewModel : ObservableObject
         OnPropertyChanged(nameof(HasAppliedEffects));
         OnPropertyChanged(nameof(ShowNoEffectsHint));
         OnPropertyChanged(nameof(EffectsSectionHeader));
+    }
+
+    public void Dispose()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
+        _session.SelectedLayerChanged -= OnSessionSelectionOrProjectChanged;
+        _session.LayersChanged -= OnSessionLayersOrEffectsChanged;
+        _session.ActiveCompositionChanged -= OnSessionSelectionOrProjectChanged;
+        _session.ProjectStateChanged -= OnSessionSelectionOrProjectChanged;
+        _session.AnimationChanged -= OnSessionLayersOrEffectsChanged;
+        _session.EffectsChanged -= OnSessionLayersOrEffectsChanged;
+        _playback.FrameChanged -= OnPlaybackFrameChanged;
+        _playback.PlaybackStateChanged -= OnPlaybackStateChanged;
+        _pendingEdits.Clear();
     }
 }

@@ -13,15 +13,31 @@ public partial class TimelinePanelView : UserControl
 {
     public const string TimelineLayerIdDragFormat = "MotionStudio.TimelineLayerId";
 
+    private enum ClipDragMode { None, Move, TrimLeft, TrimRight }
+
+    private const double ClipEdgeTrimPx = 8.0;
+    private const double RowDragThresholdPx = 5.0;
+    private const double ClipVerticalReorderThresholdPx = 12.0;
+
     private bool _isScrubbingRuler;
     private KeyframeMarker? _draggedKeyframe;
+    private TimelineLayerItem? _draggedClipItem;
+    private ClipDragMode _clipDragMode;
+    private double _clipDragStartMouseX;
+    private double _clipDragStartContentY;
+    private double _clipDragInitialStartSec;
+    private double _clipDragInitialDurationSec;
+    private bool _clipDragChanged;
+    private bool _clipVerticalDragActive;
+    private int? _pendingClipTargetCompIdx;
     private double _lastContextMenuPixelX;
     private TimelinePropertyTrackItem? _lastContextMenuTrack;
     private bool _isSyncingVerticalScroll;
 
-    private Point? _layerDragStartPoint;
-    private Guid? _layerDragCandidateId;
+    private TimelineLayerItem? _rowDragItem;
+    private double _rowDragStartY;
     private bool _isDraggingLayerRow;
+    private int? _pendingRowTargetCompIdx;
 
     public TimelinePanelView()
     {
@@ -36,10 +52,18 @@ public partial class TimelinePanelView : UserControl
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         _draggedKeyframe = null;
+        _draggedClipItem = null;
+        _clipDragMode = ClipDragMode.None;
+        _clipVerticalDragActive = false;
+        _pendingClipTargetCompIdx = null;
         _isScrubbingRuler = false;
-        _layerDragStartPoint = null;
-        _layerDragCandidateId = null;
+        _rowDragItem = null;
         _isDraggingLayerRow = false;
+        _pendingRowTargetCompIdx = null;
+        if (DataContext is TimelinePanelViewModel vm)
+        {
+            vm.ClearLayerDragVisual();
+        }
         base.OnDetachedFromVisualTree(e);
     }
 
@@ -83,60 +107,115 @@ public partial class TimelinePanelView : UserControl
             }
         }
 
-        if (sender is Control { DataContext: TimelineLayerItem item } control &&
-            e.GetCurrentPoint(control).Properties.IsLeftButtonPressed)
+        if (sender is not Control { DataContext: TimelineLayerItem item } control ||
+            DataContext is not TimelinePanelViewModel vm)
         {
-            _layerDragStartPoint = e.GetPosition(this);
-            _layerDragCandidateId = item.LayerId;
-            _isDraggingLayerRow = false;
+            return;
+        }
+
+        if (!e.GetCurrentPoint(control).Properties.IsLeftButtonPressed)
+        {
+            return;
+        }
+
+        Focus();
+        vm.SelectLayerCommand.Execute(item);
+
+        // Respect IsLocked: locked layers cannot be dragged or reordered
+        if (item.IsLocked)
+        {
+            e.Handled = true;
+            return;
+        }
+
+        _rowDragItem = item;
+        _rowDragStartY = e.GetPosition(LeftLayersList).Y;
+        _isDraggingLayerRow = false;
+        _pendingRowTargetCompIdx = null;
+
+        e.Pointer.Capture(LeftLayersList);
+        e.Handled = true;
+    }
+
+    private void OnLeftLayersPointerMoved(object? sender, PointerEventArgs e)
+    {
+        if (_rowDragItem is null || DataContext is not TimelinePanelViewModel vm)
+        {
+            return;
+        }
+
+        if (!e.GetCurrentPoint(LeftLayersList).Properties.IsLeftButtonPressed)
+        {
+            FinishRowDrag(vm, e.Pointer);
+            return;
+        }
+
+        var localPos = e.GetPosition(LeftLayersList);
+        if (!_isDraggingLayerRow && Math.Abs(localPos.Y - _rowDragStartY) < RowDragThresholdPx)
+        {
+            return;
+        }
+
+        if (!_isDraggingLayerRow)
+        {
+            _isDraggingLayerRow = true;
+            vm.BeginLayerDragVisual(_rowDragItem.LayerId);
+        }
+
+        var leftScrollY = GetLeftScrollOffsetY();
+        var contentY = localPos.Y + leftScrollY;
+        _pendingRowTargetCompIdx = vm.UpdateLayerDragVerticalTarget(_rowDragItem.LayerId, contentY, leftScrollY);
+        e.Handled = true;
+    }
+
+    private void OnLeftLayersPointerReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        if (_rowDragItem is null || DataContext is not TimelinePanelViewModel vm)
+        {
+            return;
+        }
+
+        FinishRowDrag(vm, e.Pointer);
+        e.Handled = true;
+    }
+
+    private void OnLeftLayersPointerCaptureLost(object? sender, PointerCaptureLostEventArgs e)
+    {
+        if (_rowDragItem is not null && DataContext is TimelinePanelViewModel vm)
+        {
+            FinishRowDrag(vm, null);
         }
     }
 
-    private async void OnLayerRowPointerMoved(object? sender, PointerEventArgs e)
+    private void FinishRowDrag(TimelinePanelViewModel vm, IPointer? pointer)
     {
-        if (_isDraggingLayerRow || !_layerDragCandidateId.HasValue || !_layerDragStartPoint.HasValue)
+        var item = _rowDragItem;
+        var active = _isDraggingLayerRow;
+        var targetCompIdx = _pendingRowTargetCompIdx;
+
+        _rowDragItem = null;
+        _isDraggingLayerRow = false;
+        _pendingRowTargetCompIdx = null;
+
+        if (pointer is not null && ReferenceEquals(pointer.Captured, LeftLayersList))
         {
-            return;
+            pointer.Capture(null);
         }
 
-        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+        if (item is not null && active && targetCompIdx.HasValue)
         {
-            _layerDragStartPoint = null;
-            _layerDragCandidateId = null;
-            return;
+            vm.CommitRowReorder(item.LayerId, targetCompIdx);
         }
-
-        var delta = e.GetPosition(this) - _layerDragStartPoint.Value;
-        if (Math.Abs(delta.Y) < 6.0 && Math.Abs(delta.X) < 6.0)
+        else
         {
-            return;
-        }
-
-        var draggedId = _layerDragCandidateId.Value;
-        _isDraggingLayerRow = true;
-        _layerDragStartPoint = null;
-        _layerDragCandidateId = null;
-
-        try
-        {
-            var data = new DataObject();
-            data.Set(TimelineLayerIdDragFormat, draggedId.ToString("D"));
-            await DragDrop.DoDragDrop(e, data, DragDropEffects.Move);
-        }
-        catch
-        {
-            // Ignore cancelled drag
-        }
-        finally
-        {
-            _isDraggingLayerRow = false;
+            vm.ClearLayerDragVisual();
         }
     }
 
-    private void OnLayerRowPointerReleased(object? sender, PointerReleasedEventArgs e)
+    private double GetLeftScrollOffsetY()
     {
-        _layerDragStartPoint = null;
-        _layerDragCandidateId = null;
+        var leftScroller = LeftLayersList.FindDescendantOfType<ScrollViewer>();
+        return leftScroller?.Offset.Y ?? 0.0;
     }
 
     private void OnTimelineDragOver(object? sender, DragEventArgs e)
@@ -153,6 +232,15 @@ public partial class TimelinePanelView : UserControl
             if (e.Data.Contains(TimelineLayerIdDragFormat))
             {
                 e.DragEffects = DragDropEffects.Move;
+                e.Handled = true;
+                return;
+            }
+
+            if (e.Data.Contains(EffectsPanelView.EffectTypeIdDragFormat) &&
+                e.Data.Get(EffectsPanelView.EffectTypeIdDragFormat) is string fxId &&
+                !string.IsNullOrWhiteSpace(fxId))
+            {
+                e.DragEffects = DragDropEffects.Copy;
                 e.Handled = true;
                 return;
             }
@@ -202,6 +290,16 @@ public partial class TimelinePanelView : UserControl
                     vm.ReorderLayerToTarget(draggedLayerId, targetLayer.LayerId);
                     e.Handled = true;
                 }
+                return;
+            }
+
+            if (e.Data.Contains(EffectsPanelView.EffectTypeIdDragFormat) &&
+                e.Data.Get(EffectsPanelView.EffectTypeIdDragFormat) is string fxId &&
+                !string.IsNullOrWhiteSpace(fxId))
+            {
+                var dropX = e.GetPosition(RulerSurface).X;
+                vm.DropEffectToTimeline(fxId, dropX);
+                e.Handled = true;
                 return;
             }
 
@@ -333,19 +431,155 @@ public partial class TimelinePanelView : UserControl
     private void OnKeyframePointerPressed(object? sender, PointerPressedEventArgs e)
     {
         if (sender is Control { DataContext: KeyframeMarker marker } control &&
-            e.GetCurrentPoint(control).Properties.IsLeftButtonPressed &&
             DataContext is TimelinePanelViewModel vm)
         {
-            vm.SelectKeyframeCommand.Execute(marker);
-            _draggedKeyframe = marker;
-            e.Pointer.Capture(TracksScrollViewer);
-            e.Handled = true;
+            var props = e.GetCurrentPoint(control).Properties;
+            if (props.IsLeftButtonPressed)
+            {
+                vm.SelectKeyframeCommand.Execute(marker);
+                _draggedKeyframe = marker;
+                e.Pointer.Capture(TracksScrollViewer);
+                e.Handled = true;
+            }
+            else if (props.IsRightButtonPressed)
+            {
+                // Select keyframe before ContextMenu opens so easing presets target the right-clicked marker
+                vm.SelectKeyframeCommand.Execute(marker);
+            }
         }
+    }
+
+    private void OnClipBodyPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        var mode = ClipDragMode.Move;
+        if (sender is Control clipBar && clipBar.Bounds.Width > ClipEdgeTrimPx * 2.0)
+        {
+            var localX = e.GetPosition(clipBar).X;
+            if (localX <= ClipEdgeTrimPx)
+            {
+                mode = ClipDragMode.TrimLeft;
+            }
+            else if (localX >= clipBar.Bounds.Width - ClipEdgeTrimPx)
+            {
+                mode = ClipDragMode.TrimRight;
+            }
+        }
+
+        BeginClipDrag(sender, e, mode);
+    }
+
+    private void OnClipLeftTrimPointerPressed(object? sender, PointerPressedEventArgs e)
+        => BeginClipDrag(sender, e, ClipDragMode.TrimLeft);
+
+    private void OnClipRightTrimPointerPressed(object? sender, PointerPressedEventArgs e)
+        => BeginClipDrag(sender, e, ClipDragMode.TrimRight);
+
+    private void BeginClipDrag(object? sender, PointerPressedEventArgs e, ClipDragMode mode)
+    {
+        if (sender is not Control { DataContext: TimelineLayerItem item } control ||
+            DataContext is not TimelinePanelViewModel vm)
+        {
+            return;
+        }
+
+        var props = e.GetCurrentPoint(control).Properties;
+        if (!props.IsLeftButtonPressed)
+        {
+            return;
+        }
+
+        Focus();
+        vm.SelectLayerCommand.Execute(item);
+
+        if (item.IsLocked)
+        {
+            e.Handled = true;
+            return;
+        }
+
+        _draggedClipItem = item;
+        _clipDragMode = mode;
+        _clipDragStartMouseX = e.GetPosition(RulerSurface).X;
+        _clipDragStartContentY = e.GetPosition(RightTracksList).Y;
+        _clipDragInitialStartSec = item.StartSeconds;
+        _clipDragInitialDurationSec = item.DurationSeconds;
+        _clipDragChanged = false;
+        _clipVerticalDragActive = false;
+        _pendingClipTargetCompIdx = null;
+
+        e.Pointer.Capture(TracksScrollViewer);
+        e.Handled = true;
     }
 
     private void OnTracksPointerMoved(object? sender, PointerEventArgs e)
     {
-        if (_draggedKeyframe is null || DataContext is not TimelinePanelViewModel vm)
+        if (DataContext is not TimelinePanelViewModel vm)
+        {
+            return;
+        }
+
+        if (_draggedClipItem is not null && _clipDragMode != ClipDragMode.None)
+        {
+            if (!e.GetCurrentPoint(TracksScrollViewer).Properties.IsLeftButtonPressed)
+            {
+                FinishClipDrag(vm, e.Pointer);
+                return;
+            }
+
+            var currentX = e.GetPosition(RulerSurface).X;
+            var deltaSec = (currentX - _clipDragStartMouseX) / Math.Max(1.0, vm.PixelsPerSecond);
+            const double minDur = 0.1;
+
+            double nextStart = _clipDragInitialStartSec;
+            double nextDur = _clipDragInitialDurationSec;
+
+            switch (_clipDragMode)
+            {
+                case ClipDragMode.Move:
+                    var rawStart = Math.Clamp(_clipDragInitialStartSec + deltaSec, 0.0, Math.Max(0.0, vm.DurationSeconds - _clipDragInitialDurationSec));
+                    nextStart = vm.SnapClipStartSeconds(_draggedClipItem.LayerId, rawStart, _clipDragInitialDurationSec);
+
+                    // Natural 2D drag on clip body: vertical movement past threshold reorders the layer track
+                    var currentContentY = e.GetPosition(RightTracksList).Y;
+                    if (_clipVerticalDragActive || Math.Abs(currentContentY - _clipDragStartContentY) >= ClipVerticalReorderThresholdPx)
+                    {
+                        if (!_clipVerticalDragActive)
+                        {
+                            _clipVerticalDragActive = true;
+                            vm.BeginLayerDragVisual(_draggedClipItem.LayerId);
+                        }
+
+                        _pendingClipTargetCompIdx = vm.UpdateLayerDragVerticalTarget(
+                            _draggedClipItem.LayerId,
+                            currentContentY,
+                            GetLeftScrollOffsetY());
+                    }
+                    break;
+
+                case ClipDragMode.TrimLeft:
+                    var initialEnd = _clipDragInitialStartSec + _clipDragInitialDurationSec;
+                    nextStart = Math.Clamp(_clipDragInitialStartSec + deltaSec, 0.0, Math.Max(0.0, initialEnd - minDur));
+                    nextDur = Math.Max(minDur, initialEnd - nextStart);
+                    break;
+
+                case ClipDragMode.TrimRight:
+                    var maxDur = Math.Max(minDur, vm.DurationSeconds - _clipDragInitialStartSec);
+                    nextDur = Math.Clamp(_clipDragInitialDurationSec + deltaSec, minDur, maxDur);
+                    break;
+            }
+
+            if (Math.Abs(nextStart - _draggedClipItem.StartSeconds) > 0.0005 ||
+                Math.Abs(nextDur - _draggedClipItem.DurationSeconds) > 0.0005)
+            {
+                _clipDragChanged = true;
+                vm.PreviewClipTiming(_draggedClipItem, nextStart, nextDur);
+            }
+
+            e.Handled = true;
+            return;
+        }
+
+        if (_draggedKeyframe is null)
         {
             return;
         }
@@ -363,6 +597,13 @@ public partial class TimelinePanelView : UserControl
 
     private void OnTracksPointerReleased(object? sender, PointerReleasedEventArgs e)
     {
+        if (_draggedClipItem is not null && DataContext is TimelinePanelViewModel vm)
+        {
+            FinishClipDrag(vm, e.Pointer);
+            e.Handled = true;
+            return;
+        }
+
         if (_draggedKeyframe is null)
         {
             return;
@@ -374,7 +615,40 @@ public partial class TimelinePanelView : UserControl
 
     private void OnTracksPointerCaptureLost(object? sender, PointerCaptureLostEventArgs e)
     {
+        if (_draggedClipItem is not null && DataContext is TimelinePanelViewModel vm)
+        {
+            FinishClipDrag(vm, null);
+        }
         _draggedKeyframe = null;
+    }
+
+    private void FinishClipDrag(TimelinePanelViewModel vm, IPointer? pointer)
+    {
+        var item = _draggedClipItem;
+        var changed = _clipDragChanged;
+        var initStart = _clipDragInitialStartSec;
+        var initDur = _clipDragInitialDurationSec;
+        var targetCompIdx = _clipVerticalDragActive ? _pendingClipTargetCompIdx : null;
+
+        _draggedClipItem = null;
+        _clipDragMode = ClipDragMode.None;
+        _clipDragChanged = false;
+        _clipVerticalDragActive = false;
+        _pendingClipTargetCompIdx = null;
+
+        if (pointer is not null && ReferenceEquals(pointer.Captured, TracksScrollViewer))
+        {
+            pointer.Capture(null);
+        }
+
+        if (item is not null && (changed || targetCompIdx.HasValue))
+        {
+            vm.CommitClipTimingAndOptionalReorder(item, initStart, initDur, item.StartSeconds, item.DurationSeconds, targetCompIdx);
+        }
+        else
+        {
+            vm.ClearLayerDragVisual();
+        }
     }
 
     private void FinishKeyframeDrag(IPointer? pointer)

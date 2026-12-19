@@ -271,3 +271,145 @@ internal sealed class UpdateLayerCropCommand(
         onApplied(layer.LayerId);
     }
 }
+
+internal sealed class UpdateLayerTextStyleCommand(
+    Layer layer,
+    TextStyle newStyle,
+    string description,
+    Action<Guid?> onApplied) : IMergeableUndoableCommand
+{
+    private readonly TextStyle _oldStyle = layer.TextStyle with { };
+    private TextStyle _targetStyle = newStyle.Validate();
+
+    public string Description => string.IsNullOrWhiteSpace(description)
+        ? $"Update Text Style ({layer.Name})"
+        : description;
+    public string MergeKey => $"text-style:{layer.LayerId}";
+    public DateTimeOffset TimestampUtc { get; private set; } = DateTimeOffset.UtcNow;
+
+    public void Execute()
+    {
+        layer.SetTextStyle(_targetStyle);
+        onApplied(layer.LayerId);
+    }
+
+    public void Undo()
+    {
+        layer.SetTextStyle(_oldStyle);
+        onApplied(layer.LayerId);
+    }
+
+    public bool TryMerge(IMergeableUndoableCommand next)
+    {
+        if (next is not UpdateLayerTextStyleCommand other)
+        {
+            return false;
+        }
+
+        _targetStyle = other._targetStyle;
+        TimestampUtc = other.TimestampUtc;
+        return true;
+    }
+}
+
+internal sealed class UpdateLayerTimingCommand(
+    Layer layer,
+    TimeSpan newStartTime,
+    TimeSpan newDuration,
+    Action<Guid?> onApplied) : IMergeableUndoableCommand
+{
+    private readonly TimeSpan _oldStart = layer.StartTime;
+    private readonly TimeSpan _oldDuration = layer.Duration;
+    private TimeSpan _targetStart = DomainValidation.ValidateNonNegativeTime(newStartTime, nameof(newStartTime));
+    private TimeSpan _targetDuration = DomainValidation.ValidatePositiveDuration(newDuration, nameof(newDuration));
+
+    public string Description => $"Adjust Timing ({layer.Name})";
+    public string MergeKey => $"timing:{layer.LayerId}";
+    public DateTimeOffset TimestampUtc { get; private set; } = DateTimeOffset.UtcNow;
+
+    public void Execute()
+    {
+        layer.SetTiming(_targetStart, _targetDuration);
+        onApplied(layer.LayerId);
+    }
+
+    public void Undo()
+    {
+        layer.SetTiming(_oldStart, _oldDuration);
+        onApplied(layer.LayerId);
+    }
+
+    public bool TryMerge(IMergeableUndoableCommand next)
+    {
+        if (next is not UpdateLayerTimingCommand other)
+        {
+            return false;
+        }
+
+        _targetStart = other._targetStart;
+        _targetDuration = other._targetDuration;
+        TimestampUtc = other.TimestampUtc;
+        return true;
+    }
+}
+
+internal sealed class MoveAndReorderLayerCommand(
+    Composition composition,
+    Layer layer,
+    int oldIndex,
+    int targetIndex,
+    TimeSpan oldStart,
+    TimeSpan oldDuration,
+    TimeSpan newStart,
+    TimeSpan newDuration,
+    Action<Guid?> onApplied) : IUndoableCommand
+{
+    public string Description => $"Move & Reorder {layer.Name}";
+
+    public void Execute()
+    {
+        layer.SetTiming(newStart, newDuration);
+        if (oldIndex != targetIndex)
+        {
+            composition.MoveLayer(layer.LayerId, targetIndex);
+        }
+        onApplied(layer.LayerId);
+    }
+
+    public void Undo()
+    {
+        if (oldIndex != targetIndex)
+        {
+            composition.MoveLayer(layer.LayerId, oldIndex);
+        }
+        layer.SetTiming(oldStart, oldDuration);
+        onApplied(layer.LayerId);
+    }
+}
+
+internal sealed class SplitLayerCommand(
+    Composition composition,
+    Layer originalLayer,
+    Layer rightSegmentLayer,
+    int insertIndex,
+    TimeSpan originalStart,
+    TimeSpan originalDuration,
+    TimeSpan leftDuration,
+    Action<Guid?> onApplied) : IUndoableCommand
+{
+    public string Description => $"Split {originalLayer.Name}";
+
+    public void Execute()
+    {
+        originalLayer.SetTiming(originalStart, leftDuration);
+        composition.InsertLayer(insertIndex, rightSegmentLayer);
+        onApplied(rightSegmentLayer.LayerId);
+    }
+
+    public void Undo()
+    {
+        composition.RemoveLayer(rightSegmentLayer.LayerId);
+        originalLayer.SetTiming(originalStart, originalDuration);
+        onApplied(originalLayer.LayerId);
+    }
+}

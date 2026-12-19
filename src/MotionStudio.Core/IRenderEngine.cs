@@ -63,10 +63,14 @@ public sealed record RenderEffectCommand(
     IReadOnlyDictionary<string, RenderColorRgba> ColorParameters)
 {
     public double GetNumber(string key, double fallback = 0.0)
-        => NumericParameters.TryGetValue(key, out var val) ? val : fallback;
+        => NumericParameters is not null && NumericParameters.TryGetValue(key, out var val) && double.IsFinite(val)
+            ? val
+            : fallback;
 
     public RenderColorRgba GetColor(string key, RenderColorRgba fallback)
-        => ColorParameters.TryGetValue(key, out var col) ? col : fallback;
+        => ColorParameters is not null && ColorParameters.TryGetValue(key, out var col)
+            ? col
+            : fallback;
 }
 
 /// <summary>
@@ -96,7 +100,8 @@ public sealed record RenderLayerCommand(
     double CropLeft = 0.0,
     double CropTop = 0.0,
     double CropRight = 1.0,
-    double CropBottom = 1.0);
+    double CropBottom = 1.0,
+    TextStyle? TextStyle = null);
 
 /// <summary>
 /// Complete immutable snapshot of a composition frame submitted to the GPU renderer.
@@ -110,7 +115,8 @@ public sealed record RenderSceneSnapshot(
     bool ShowCheckerboard,
     RenderColorChannel Channel,
     IReadOnlyList<RenderLayerCommand> Layers,
-    long FrameNumber = 0);
+    long FrameNumber = 0,
+    bool TransparentBackground = false);
 
 /// <summary>
 /// GPU-rendered composition frame ready for viewport display or inspection.

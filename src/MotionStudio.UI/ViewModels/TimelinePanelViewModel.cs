@@ -15,7 +15,7 @@ namespace MotionStudio.UI.ViewModels;
 
 public sealed record TimeRulerTick(double TimeSeconds, string Label, double LeftPx, bool IsMajor = true);
 
-public sealed partial class TimelinePanelViewModel : ObservableObject
+public sealed partial class TimelinePanelViewModel : ObservableObject, IDisposable
 {
     private static readonly AnimatedPropertyType[] AnimatableProperties =
     [
@@ -30,10 +30,15 @@ public sealed partial class TimelinePanelViewModel : ObservableObject
     private readonly IProjectSessionService _session;
     private readonly IPlaybackService _playback;
     private readonly IStudioStatusService _statusService;
+    private readonly IUndoRedoService? _undoRedo;
+    private readonly TimelineThumbnailCache _thumbnailCache;
     private readonly HashSet<Guid> _expandedLayerIds = [];
+    private Guid _lastThumbnailProjectId;
     private bool _isSyncingFromSession;
     private bool _isSyncingFromPlayback;
+    private bool _isSuppressingLayerRefreshForClipDrag;
     private int _syncFramePending;
+    private bool _disposed;
 
     [ObservableProperty]
     private string _compositionTitle = "Timeline: Main Comp";
@@ -74,6 +79,23 @@ public sealed partial class TimelinePanelViewModel : ObservableObject
     [ObservableProperty]
     private KeyframeMarker? _selectedKeyframe;
 
+    [ObservableProperty]
+    private bool _isSnappingEnabled = true;
+
+    [ObservableProperty]
+    private bool _isDragReordering;
+
+    [ObservableProperty]
+    private double _dropIndicatorTopPx;
+
+    [ObservableProperty]
+    private double _leftDropIndicatorTopPx;
+
+    [ObservableProperty]
+    private int _pendingDropSlotIndex = -1;
+
+    public Guid? ActiveDragLayerId { get; private set; }
+
     public GraphEditorViewModel GraphEditor { get; }
 
     public ObservableCollection<TimelineLayerItem> Layers { get; } = [];
@@ -90,45 +112,224 @@ public sealed partial class TimelinePanelViewModel : ObservableObject
         : $"{Layers.Count} layers · {DurationSeconds:0.##}s";
     public string TimecodeDisplay => _playback.Timecode;
     public string FrameCounterDisplay => $"{_playback.CurrentFrame:00000}f ({FrameRate:0.##} fps)";
+    public bool CanUndo => _undoRedo?.CanUndo ?? false;
+    public bool CanRedo => _undoRedo?.CanRedo ?? false;
+    public string UndoTooltip => _undoRedo is { CanUndo: true } ? $"Undo {_undoRedo.NextUndoDescription} (Ctrl+Z)" : "Undo (Ctrl+Z)";
+    public string RedoTooltip => _undoRedo is { CanRedo: true } ? $"Redo {_undoRedo.NextRedoDescription} (Ctrl+Y)" : "Redo (Ctrl+Y)";
 
     public TimelinePanelViewModel(
         IProjectSessionService session,
         IPlaybackService playback,
         IStudioStatusService statusService,
-        GraphEditorViewModel graphEditor)
+        GraphEditorViewModel graphEditor,
+        IMediaFrameDecoder? frameDecoder = null,
+        IUndoRedoService? undoRedo = null)
     {
         _session = session;
         _playback = playback;
         _statusService = statusService;
+        _undoRedo = undoRedo;
+        _thumbnailCache = new TimelineThumbnailCache(frameDecoder);
+        _lastThumbnailProjectId = session.CurrentProject.ProjectId;
         GraphEditor = graphEditor;
 
-        _session.ActiveCompositionChanged += (_, _) => DispatchToUi(RefreshCompositionAndLayers);
-        _session.LayersChanged += (_, _) => DispatchToUi(RefreshLayersOnly);
-        _session.AnimationChanged += (_, _) => DispatchToUi(RefreshLayersOnly);
-        _session.EffectsChanged += (_, _) => DispatchToUi(RefreshLayersOnly);
-        _session.SelectedLayerChanged += (_, _) => DispatchToUi(SyncSelectionFromSession);
-        _session.ProjectStateChanged += (_, _) => DispatchToUi(RefreshCompositionAndLayers);
+        _session.ActiveCompositionChanged += OnSessionCompositionOrProjectChanged;
+        _session.LayersChanged += OnSessionLayersOrAnimationChanged;
+        _session.AnimationChanged += OnSessionLayersOrAnimationChanged;
+        _session.EffectsChanged += OnSessionLayersOrAnimationChanged;
+        _session.SelectedLayerChanged += OnSessionSelectedLayerChanged;
+        _session.ProjectStateChanged += OnSessionCompositionOrProjectChanged;
 
-        _playback.FrameChanged += (_, _) =>
+        _playback.FrameChanged += OnPlaybackFrameChanged;
+        _playback.PlaybackStateChanged += OnPlaybackStateChanged;
+        if (_undoRedo is not null)
         {
-            if (Interlocked.Exchange(ref _syncFramePending, 1) == 0)
+            _undoRedo.HistoryChanged += OnUndoRedoHistoryChanged;
+        }
+
+        RefreshCompositionAndLayers();
+    }
+
+    private void OnUndoRedoHistoryChanged(object? sender, EventArgs e)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        DispatchToUi(() =>
+        {
+            if (_disposed)
             {
-                DispatchToUi(() =>
-                {
-                    Interlocked.Exchange(ref _syncFramePending, 0);
-                    SyncFromPlayback();
-                });
+                return;
             }
-        };
-        _playback.PlaybackStateChanged += (_, _) => DispatchToUi(() =>
+
+            OnPropertyChanged(nameof(CanUndo));
+            OnPropertyChanged(nameof(CanRedo));
+            OnPropertyChanged(nameof(UndoTooltip));
+            OnPropertyChanged(nameof(RedoTooltip));
+            UndoCommand.NotifyCanExecuteChanged();
+            RedoCommand.NotifyCanExecuteChanged();
+        });
+    }
+
+    [RelayCommand(CanExecute = nameof(CanUndo))]
+    private void Undo()
+    {
+        if (_undoRedo is null)
         {
+            return;
+        }
+
+        var desc = _undoRedo.NextUndoDescription;
+        if (_undoRedo.Undo())
+        {
+            _statusService.SetStatus($"Undo: {desc}");
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(CanRedo))]
+    private void Redo()
+    {
+        if (_undoRedo is null)
+        {
+            return;
+        }
+
+        var desc = _undoRedo.NextRedoDescription;
+        if (_undoRedo.Redo())
+        {
+            _statusService.SetStatus($"Redo: {desc}");
+        }
+    }
+
+    [RelayCommand]
+    private void SplitSelectedLayer()
+    {
+        var comp = _session.ActiveComposition;
+        if (comp is null)
+        {
+            return;
+        }
+
+        var splitTime = TimeSpan.FromSeconds(CurrentTimeSeconds);
+        var minMargin = TimeSpan.FromSeconds(0.05);
+
+        Layer? targetLayer = SelectedLayer is not null
+            ? comp.FindLayer(SelectedLayer.LayerId)
+            : null;
+
+        if (targetLayer is null)
+        {
+            // No layer explicitly selected: pick the active/topmost visible unlocked layer under the playhead
+            targetLayer = comp.Layers.FirstOrDefault(l =>
+                l.IsVisible &&
+                !l.IsLocked &&
+                splitTime > l.StartTime + minMargin &&
+                splitTime < l.StartTime + l.Duration - minMargin);
+
+            // Fallback: topmost unlocked layer spanning the playhead even if hidden
+            targetLayer ??= comp.Layers.FirstOrDefault(l =>
+                !l.IsLocked &&
+                splitTime > l.StartTime + minMargin &&
+                splitTime < l.StartTime + l.Duration - minMargin);
+        }
+
+        if (targetLayer is null)
+        {
+            _statusService.SetStatus("Move the playhead inside a clip to split it");
+            return;
+        }
+
+        if (targetLayer.IsLocked)
+        {
+            _statusService.SetStatus($"Layer '{targetLayer.Name}' is locked");
+            return;
+        }
+
+        var rightSegment = _session.SplitLayerAtTime(targetLayer.LayerId, splitTime);
+        if (rightSegment is not null)
+        {
+            _statusService.SetStatus($"Split '{targetLayer.Name}' at {TimecodeDisplay}");
+        }
+        else
+        {
+            _statusService.SetStatus("Move the playhead inside the selected clip to split it");
+        }
+    }
+
+    private void OnSessionCompositionOrProjectChanged(object? sender, EventArgs e)
+    {
+        if (!_disposed)
+        {
+            DispatchToUi(() =>
+            {
+                if (_disposed)
+                {
+                    return;
+                }
+
+                if (_session.CurrentProject.ProjectId != _lastThumbnailProjectId)
+                {
+                    _lastThumbnailProjectId = _session.CurrentProject.ProjectId;
+                    ClearLayerFilmstrips();
+                    _thumbnailCache.Clear();
+                }
+                RefreshCompositionAndLayers();
+            });
+        }
+    }
+
+    private void OnSessionLayersOrAnimationChanged(object? sender, EventArgs e)
+    {
+        if (!_disposed && !_isSuppressingLayerRefreshForClipDrag)
+        {
+            DispatchToUi(RefreshLayersOnly);
+        }
+    }
+
+    private void OnSessionSelectedLayerChanged(object? sender, EventArgs e)
+    {
+        if (!_disposed)
+        {
+            DispatchToUi(SyncSelectionFromSession);
+        }
+    }
+
+    private void OnPlaybackFrameChanged(object? sender, EventArgs e)
+    {
+        if (!_disposed && Interlocked.Exchange(ref _syncFramePending, 1) == 0)
+        {
+            DispatchToUi(() =>
+            {
+                Interlocked.Exchange(ref _syncFramePending, 0);
+                if (!_disposed)
+                {
+                    SyncFromPlayback();
+                }
+            });
+        }
+    }
+
+    private void OnPlaybackStateChanged(object? sender, EventArgs e)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        DispatchToUi(() =>
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
             IsPlaying = _playback.IsPlaying;
             PlayCommand.NotifyCanExecuteChanged();
             PauseCommand.NotifyCanExecuteChanged();
             SyncFromPlayback();
         });
-
-        RefreshCompositionAndLayers();
     }
 
     partial void OnCurrentTimeSecondsChanged(double value)
@@ -149,7 +350,44 @@ public sealed partial class TimelinePanelViewModel : ObservableObject
         RebuildRulerTicks();
         OnPropertyChanged(nameof(TimelineWidthPx));
         OnPropertyChanged(nameof(PlayheadLeftPx));
-        RefreshLayersOnly();
+        UpdateZoomPositionsInPlace(value);
+    }
+
+    private void UpdateZoomPositionsInPlace(double pixelsPerSecond)
+    {
+        var safeFps = Math.Max(1.0, FrameRate);
+        for (var i = 0; i < Layers.Count; i++)
+        {
+            var layerItem = Layers[i];
+            layerItem.PixelsPerSecond = pixelsPerSecond;
+
+            if (layerItem.SourceWaveformPeaks is { Length: >= 2 } peaks)
+            {
+                var barWidth = Math.Max(24.0, layerItem.DurationSeconds * pixelsPerSecond);
+                layerItem.WaveformPoints = BuildWaveformPoints(peaks, barWidth, 20.0);
+            }
+
+            if (layerItem.MediaAssetId.HasValue && (layerItem.IsImageLayer || layerItem.IsVideoLayer))
+            {
+                RebuildLayerFilmstripTiles(layerItem);
+            }
+
+            for (var k = 0; k < layerItem.Keyframes.Count; k++)
+            {
+                var marker = layerItem.Keyframes[k];
+                marker.LeftPx = (marker.Frame / safeFps) * pixelsPerSecond;
+            }
+
+            for (var t = 0; t < layerItem.PropertyTracks.Count; t++)
+            {
+                var track = layerItem.PropertyTracks[t];
+                for (var k = 0; k < track.Keyframes.Count; k++)
+                {
+                    var marker = track.Keyframes[k];
+                    marker.LeftPx = (marker.Frame / safeFps) * pixelsPerSecond;
+                }
+            }
+        }
     }
 
     partial void OnLayerSearchQueryChanged(string value)
@@ -197,10 +435,26 @@ public sealed partial class TimelinePanelViewModel : ObservableObject
 
     private void RefreshPropertyTrackReadouts()
     {
+        if (_expandedLayerIds.Count == 0)
+        {
+            return;
+        }
+
         var comp = _session.ActiveComposition;
         if (comp is null)
         {
             return;
+        }
+
+        Dictionary<Guid, Layer>? layerLookup = null;
+        if (comp.Layers.Count > 12)
+        {
+            layerLookup = new Dictionary<Guid, Layer>(comp.Layers.Count);
+            for (var i = 0; i < comp.Layers.Count; i++)
+            {
+                var l = comp.Layers[i];
+                layerLookup[l.LayerId] = l;
+            }
         }
 
         var frame = _playback.CurrentFrame;
@@ -211,7 +465,9 @@ public sealed partial class TimelinePanelViewModel : ObservableObject
                 continue;
             }
 
-            var domainLayer = comp.FindLayer(layerItem.LayerId);
+            var domainLayer = layerLookup is not null
+                ? layerLookup.GetValueOrDefault(layerItem.LayerId)
+                : comp.FindLayer(layerItem.LayerId);
             if (domainLayer is null)
             {
                 continue;
@@ -272,6 +528,7 @@ public sealed partial class TimelinePanelViewModel : ObservableObject
         RulerTicks.Clear();
         MajorGridTicks.Clear();
 
+        double[] majorStepLadder = [0.5, 1.0, 2.0, 5.0, 10.0, 15.0, 30.0, 60.0, 120.0, 300.0, 600.0];
         var majorStep = PixelsPerSecond switch
         {
             >= 160.0 => 0.5,
@@ -282,7 +539,38 @@ public sealed partial class TimelinePanelViewModel : ObservableObject
         var subDivisions = majorStep <= 0.5 ? 2 : 4;
         var minorStep = majorStep / subDivisions;
 
-        var totalSteps = (int)Math.Ceiling(DurationSeconds / minorStep);
+        // Keep total ruler tick count bounded for very long compositions (e.g., 30-120 min clips)
+        const int maxRulerTicks = 800;
+        if (DurationSeconds / minorStep > maxRulerTicks)
+        {
+            for (var s = 0; s < majorStepLadder.Length; s++)
+            {
+                var candidate = majorStepLadder[s];
+                if (candidate < majorStep)
+                {
+                    continue;
+                }
+
+                var candidateSub = candidate <= 0.5 ? 2 : 4;
+                var candidateMinor = candidate / candidateSub;
+                majorStep = candidate;
+                subDivisions = candidateSub;
+                minorStep = candidateMinor;
+                if (DurationSeconds / minorStep <= maxRulerTicks)
+                {
+                    break;
+                }
+            }
+
+            if (DurationSeconds / minorStep > maxRulerTicks)
+            {
+                subDivisions = 1;
+                majorStep = Math.Max(majorStep, Math.Ceiling(DurationSeconds / maxRulerTicks));
+                minorStep = majorStep;
+            }
+        }
+
+        var totalSteps = Math.Min(maxRulerTicks + 4, (int)Math.Ceiling(DurationSeconds / minorStep));
         for (var i = 0; i <= totalSteps; i++)
         {
             var sec = Math.Round(i * minorStep, 4);
@@ -332,6 +620,18 @@ public sealed partial class TimelinePanelViewModel : ObservableObject
             var query = LayerSearchQuery.Trim();
             if (comp is not null)
             {
+                Dictionary<Guid, MediaAsset>? assetLookup = null;
+                var mediaAssets = _session.CurrentProject.MediaAssets;
+                if (mediaAssets.Count > 8)
+                {
+                    assetLookup = new Dictionary<Guid, MediaAsset>(mediaAssets.Count);
+                    for (var m = 0; m < mediaAssets.Count; m++)
+                    {
+                        var ma = mediaAssets[m];
+                        assetLookup[ma.AssetId] = ma;
+                    }
+                }
+
                 for (var i = 0; i < comp.Layers.Count; i++)
                 {
                     var layer = comp.Layers[i];
@@ -342,7 +642,9 @@ public sealed partial class TimelinePanelViewModel : ObservableObject
                         continue;
                     }
                     var asset = layer.MediaAssetId.HasValue
-                        ? _session.CurrentProject.FindMediaAsset(layer.MediaAssetId.Value)
+                        ? (assetLookup is not null
+                            ? assetLookup.GetValueOrDefault(layer.MediaAssetId.Value)
+                            : _session.CurrentProject.FindMediaAsset(layer.MediaAssetId.Value))
                         : null;
                     var isMissingMedia = asset?.Status == MediaImportStatus.Missing;
                     var durationSeconds = layer.Duration.TotalSeconds;
@@ -357,16 +659,24 @@ public sealed partial class TimelinePanelViewModel : ObservableObject
                         LayerType = layer.LayerType.ToString(),
                         LabelColor = layer.LabelColorHex,
                         BlendMode = layer.BlendMode.ToString(),
+                        MediaAssetId = layer.MediaAssetId,
                         StartSeconds = layer.StartTime.TotalSeconds,
                         DurationSeconds = durationSeconds,
                         PixelsPerSecond = PixelsPerSecond,
                         IsMissingMedia = isMissingMedia,
+                        SourceWaveformPeaks = asset?.WaveformPeaks,
                         WaveformPoints = waveform,
                         IsExpanded = _expandedLayerIds.Contains(layer.LayerId),
                         IsVisible = layer.IsVisible,
                         IsLocked = layer.IsLocked,
                         EditableName = layer.Name
                     };
+
+                    if (asset is not null && !isMissingMedia && (layer.LayerType is LayerType.Image or LayerType.Video))
+                    {
+                        RebuildLayerFilmstripTiles(item);
+                        ScheduleLayerThumbnailLoad(item, asset);
+                    }
 
                     foreach (var propType in AnimatableProperties)
                     {
@@ -1050,12 +1360,13 @@ public sealed partial class TimelinePanelViewModel : ObservableObject
     private void MoveLayerUp(TimelineLayerItem? item)
     {
         var target = item ?? SelectedLayer;
-        if (target is null)
+        var comp = _session.ActiveComposition;
+        if (target is null || comp is null)
         {
             return;
         }
 
-        var currentIdx = Layers.IndexOf(target);
+        var currentIdx = comp.IndexOfLayer(target.LayerId);
         if (currentIdx > 0 && _session.ReorderLayer(target.LayerId, currentIdx - 1))
         {
             _statusService.SetStatus($"Moved {target.Name} up");
@@ -1069,13 +1380,14 @@ public sealed partial class TimelinePanelViewModel : ObservableObject
     private void MoveLayerDown(TimelineLayerItem? item)
     {
         var target = item ?? SelectedLayer;
-        if (target is null)
+        var comp = _session.ActiveComposition;
+        if (target is null || comp is null)
         {
             return;
         }
 
-        var currentIdx = Layers.IndexOf(target);
-        if (currentIdx >= 0 && currentIdx < Layers.Count - 1 &&
+        var currentIdx = comp.IndexOfLayer(target.LayerId);
+        if (currentIdx >= 0 && currentIdx < comp.Layers.Count - 1 &&
             _session.ReorderLayer(target.LayerId, currentIdx + 1))
         {
             _statusService.SetStatus($"Moved {target.Name} down");
@@ -1200,8 +1512,41 @@ public sealed partial class TimelinePanelViewModel : ObservableObject
         _statusService.SetStatus($"Keyframe selected: {keyframe.PropertyType} @ {keyframe.Frame}f ({keyframe.Value:0.##})");
     }
 
+    [RelayCommand]
+    private void ApplySelectedKeyframeEasingPreset(string? presetName)
+    {
+        if (SelectedKeyframe is null || SelectedKeyframe.IsEffectKeyframe || string.IsNullOrWhiteSpace(presetName))
+        {
+            return;
+        }
+
+        var domainLayer = _session.ActiveComposition?.FindLayer(SelectedKeyframe.LayerId);
+        if (domainLayer is null || domainLayer.IsLocked)
+        {
+            return;
+        }
+
+        var (interp, inH, outH, tangentMode) = GraphEditorViewModel.ResolveEasingPreset(presetName);
+        _session.UpdateKeyframeInterpolation(
+            SelectedKeyframe.LayerId,
+            SelectedKeyframe.PropertyType,
+            SelectedKeyframe.KeyframeId,
+            interp,
+            inH,
+            outH,
+            tangentMode);
+
+        _statusService.SetStatus($"Applied {presetName} easing to {SelectedKeyframe.PropertyType} @ {SelectedKeyframe.Frame}f");
+    }
+
     public void MoveKeyframeToPixel(KeyframeMarker marker, double x)
     {
+        var domainLayer = _session.ActiveComposition?.FindLayer(marker.LayerId);
+        if (domainLayer is null || domainLayer.IsLocked)
+        {
+            return;
+        }
+
         var targetFrame = Math.Clamp((long)Math.Round((x / PixelsPerSecond) * FrameRate), 0, _playback.TotalFrames);
         if (marker.IsEffectKeyframe)
         {
@@ -1227,6 +1572,12 @@ public sealed partial class TimelinePanelViewModel : ObservableObject
         }
 
         var kf = SelectedKeyframe;
+        var domainLayer = _session.ActiveComposition?.FindLayer(kf.LayerId);
+        if (domainLayer is null || domainLayer.IsLocked)
+        {
+            return;
+        }
+
         var removed = kf.IsEffectKeyframe
             ? _session.RemoveEffectKeyframe(kf.LayerId, kf.EffectId!.Value, kf.EffectParameterKey!, kf.KeyframeId)
             : _session.RemoveKeyframe(kf.LayerId, kf.PropertyType, kf.KeyframeId);
@@ -1242,7 +1593,7 @@ public sealed partial class TimelinePanelViewModel : ObservableObject
     [RelayCommand]
     private void CopySelectedKeyframe()
     {
-        if (SelectedKeyframe is null)
+        if (SelectedKeyframe is null || SelectedKeyframe.IsEffectKeyframe)
         {
             return;
         }
@@ -1339,5 +1690,395 @@ public sealed partial class TimelinePanelViewModel : ObservableObject
     {
         _playback.GoToEnd();
         _statusService.SetStatus($"Playhead moved to end ({_playback.Timecode})");
+    }
+
+    public double SnapClipStartSeconds(Guid draggedLayerId, double rawStartSeconds, double durationSeconds)
+    {
+        if (!IsSnappingEnabled)
+        {
+            return rawStartSeconds;
+        }
+
+        var thresholdSec = 8.0 / Math.Max(1.0, PixelsPerSecond);
+        var bestStart = rawStartSeconds;
+        var bestDist = thresholdSec;
+
+        void ConsiderAnchor(double anchorSec)
+        {
+            var distStart = Math.Abs(rawStartSeconds - anchorSec);
+            if (distStart < bestDist)
+            {
+                bestDist = distStart;
+                bestStart = anchorSec;
+            }
+
+            var distEnd = Math.Abs((rawStartSeconds + durationSeconds) - anchorSec);
+            if (distEnd < bestDist)
+            {
+                bestDist = distEnd;
+                bestStart = anchorSec - durationSeconds;
+            }
+        }
+
+        ConsiderAnchor(0.0);
+        ConsiderAnchor(DurationSeconds);
+        ConsiderAnchor(CurrentTimeSeconds);
+
+        for (var i = 0; i < Layers.Count; i++)
+        {
+            var other = Layers[i];
+            if (other.LayerId == draggedLayerId)
+            {
+                continue;
+            }
+
+            ConsiderAnchor(other.StartSeconds);
+            ConsiderAnchor(other.StartSeconds + other.DurationSeconds);
+        }
+
+        return Math.Clamp(bestStart, 0.0, Math.Max(0.0, DurationSeconds - durationSeconds));
+    }
+
+    public (int SlotIndex, double IndicatorTopPx, int? TargetCompositionIndex) ResolveDropSlotFromY(
+        Guid draggedLayerId,
+        double contentY)
+    {
+        if (Layers.Count == 0 || _session.ActiveComposition is not { } comp)
+        {
+            return (-1, 0.0, null);
+        }
+
+        var sourceVisibleIdx = -1;
+        for (var i = 0; i < Layers.Count; i++)
+        {
+            if (Layers[i].LayerId == draggedLayerId)
+            {
+                sourceVisibleIdx = i;
+                break;
+            }
+        }
+
+        if (sourceVisibleIdx < 0)
+        {
+            return (-1, 0.0, null);
+        }
+
+        var y = Math.Max(0.0, contentY);
+        var cursorY = 0.0;
+        var slotIndex = Layers.Count;
+        var indicatorY = 0.0;
+
+        for (var i = 0; i < Layers.Count; i++)
+        {
+            var rowH = Layers[i].RowTotalHeightPx;
+            var midY = cursorY + (rowH * 0.5);
+            if (y < midY)
+            {
+                slotIndex = i;
+                indicatorY = cursorY;
+                break;
+            }
+
+            cursorY += rowH;
+            indicatorY = cursorY;
+        }
+
+        // Dropping immediately above or below the dragged row itself is a no-op
+        if (slotIndex == sourceVisibleIdx || slotIndex == sourceVisibleIdx + 1)
+        {
+            return (slotIndex, indicatorY, null);
+        }
+
+        var targetVisibleIdx = slotIndex < sourceVisibleIdx ? slotIndex : slotIndex - 1;
+        targetVisibleIdx = Math.Clamp(targetVisibleIdx, 0, Layers.Count - 1);
+        var targetCompIdx = comp.IndexOfLayer(Layers[targetVisibleIdx].LayerId);
+        if (targetCompIdx < 0)
+        {
+            return (slotIndex, indicatorY, null);
+        }
+
+        return (slotIndex, indicatorY, targetCompIdx);
+    }
+
+    public void BeginLayerDragVisual(Guid layerId)
+    {
+        ActiveDragLayerId = layerId;
+        for (var i = 0; i < Layers.Count; i++)
+        {
+            Layers[i].IsDragging = Layers[i].LayerId == layerId;
+        }
+    }
+
+    public int? UpdateLayerDragVerticalTarget(Guid layerId, double contentY, double leftScrollOffsetY = 0.0)
+    {
+        var (slotIndex, indicatorY, targetCompIdx) = ResolveDropSlotFromY(layerId, contentY);
+        PendingDropSlotIndex = slotIndex;
+        DropIndicatorTopPx = Math.Max(0.0, indicatorY - 1.0);
+        LeftDropIndicatorTopPx = Math.Max(0.0, indicatorY - leftScrollOffsetY - 1.0);
+        IsDragReordering = targetCompIdx.HasValue;
+        return targetCompIdx;
+    }
+
+    public void ClearLayerDragVisual()
+    {
+        ActiveDragLayerId = null;
+        IsDragReordering = false;
+        PendingDropSlotIndex = -1;
+        for (var i = 0; i < Layers.Count; i++)
+        {
+            if (Layers[i].IsDragging)
+            {
+                Layers[i].IsDragging = false;
+            }
+        }
+    }
+
+    public bool CommitRowReorder(Guid layerId, int? targetCompositionIndex)
+    {
+        ClearLayerDragVisual();
+        if (!targetCompositionIndex.HasValue || _session.ActiveComposition is null)
+        {
+            return false;
+        }
+
+        var layer = _session.ActiveComposition.FindLayer(layerId);
+        if (layer is null || layer.IsLocked)
+        {
+            return false;
+        }
+
+        if (_session.ReorderLayer(layerId, targetCompositionIndex.Value))
+        {
+            _statusService.SetStatus($"Moved '{layer.Name}' to track #{targetCompositionIndex.Value + 1}");
+            return true;
+        }
+
+        return false;
+    }
+
+    public void CommitClipTimingAndOptionalReorder(
+        TimelineLayerItem item,
+        double initialStartSeconds,
+        double initialDurationSeconds,
+        double finalStartSeconds,
+        double finalDurationSeconds,
+        int? targetCompositionIndex)
+    {
+        ClearLayerDragVisual();
+
+        if (item.IsLocked || _session.ActiveComposition is null)
+        {
+            return;
+        }
+
+        if (targetCompositionIndex.HasValue)
+        {
+            _session.CommitLayerTimingAndReorder(
+                item.LayerId,
+                TimeSpan.FromSeconds(initialStartSeconds),
+                TimeSpan.FromSeconds(initialDurationSeconds),
+                TimeSpan.FromSeconds(finalStartSeconds),
+                TimeSpan.FromSeconds(finalDurationSeconds),
+                targetCompositionIndex.Value);
+            _statusService.SetStatus($"Moved '{item.Name}' to track #{targetCompositionIndex.Value + 1}");
+            return;
+        }
+
+        _session.CommitLayerTiming(
+            item.LayerId,
+            TimeSpan.FromSeconds(initialStartSeconds),
+            TimeSpan.FromSeconds(initialDurationSeconds),
+            TimeSpan.FromSeconds(finalStartSeconds),
+            TimeSpan.FromSeconds(finalDurationSeconds));
+        _statusService.SetStatus($"Updated '{item.Name}' timing ({item.StartSeconds:0.##}s – {(item.StartSeconds + item.DurationSeconds):0.##}s)");
+    }
+
+    public void PreviewClipTiming(TimelineLayerItem item, double newStartSeconds, double newDurationSeconds)
+    {
+        if (item.IsLocked || _session.ActiveComposition is null)
+        {
+            return;
+        }
+
+        var compDur = Math.Max(0.2, DurationSeconds);
+        const double minDur = 0.1;
+        var clampedStart = Math.Clamp(newStartSeconds, 0.0, Math.Max(0.0, compDur - minDur));
+        var clampedDur = Math.Clamp(newDurationSeconds, minDur, Math.Max(minDur, compDur - clampedStart));
+
+        item.StartSeconds = clampedStart;
+        item.DurationSeconds = clampedDur;
+        if (item.SourceWaveformPeaks is { Length: >= 2 } peaks)
+        {
+            item.WaveformPoints = BuildWaveformPoints(peaks, item.BarWidthPx, 20.0);
+        }
+        if (item.MediaAssetId.HasValue && (item.IsImageLayer || item.IsVideoLayer))
+        {
+            RebuildLayerFilmstripTiles(item);
+        }
+
+        _isSuppressingLayerRefreshForClipDrag = true;
+        try
+        {
+            _session.PreviewLayerTiming(
+                item.LayerId,
+                TimeSpan.FromSeconds(clampedStart),
+                TimeSpan.FromSeconds(clampedDur));
+        }
+        finally
+        {
+            _isSuppressingLayerRefreshForClipDrag = false;
+        }
+    }
+
+    public void CommitClipTiming(
+        TimelineLayerItem item,
+        double initialStartSeconds,
+        double initialDurationSeconds,
+        double finalStartSeconds,
+        double finalDurationSeconds)
+    {
+        if (item.IsLocked || _session.ActiveComposition is null)
+        {
+            return;
+        }
+
+        _session.CommitLayerTiming(
+            item.LayerId,
+            TimeSpan.FromSeconds(initialStartSeconds),
+            TimeSpan.FromSeconds(initialDurationSeconds),
+            TimeSpan.FromSeconds(finalStartSeconds),
+            TimeSpan.FromSeconds(finalDurationSeconds));
+        _statusService.SetStatus($"Updated '{item.Name}' timing ({item.StartSeconds:0.##}s – {(item.StartSeconds + item.DurationSeconds):0.##}s)");
+    }
+
+    public Layer? DropEffectToTimeline(string effectTypeId, double dropPixelX)
+    {
+        if (_session.ActiveComposition is null || string.IsNullOrWhiteSpace(effectTypeId))
+        {
+            return null;
+        }
+
+        var startSeconds = Math.Max(0.0, dropPixelX / Math.Max(1.0, PixelsPerSecond));
+        var layer = _session.AddEffectLayer(effectTypeId, TimeSpan.FromSeconds(startSeconds));
+        if (layer is not null)
+        {
+            _statusService.SetStatus($"Added Effect layer '{layer.Name}' at {startSeconds:0.##}s");
+        }
+
+        return layer;
+    }
+
+    private void ScheduleLayerThumbnailLoad(TimelineLayerItem item, MediaAsset asset)
+    {
+        var layerId = item.LayerId;
+        var assetId = asset.AssetId;
+
+        if (item.IsImageLayer)
+        {
+            _thumbnailCache.RequestImageThumbnail(asset, () => RefreshFilmstripForAsset(layerId, assetId));
+        }
+        else if (item.IsVideoLayer)
+        {
+            _thumbnailCache.RequestVideoFilmstrip(asset, () => RefreshFilmstripForAsset(layerId, assetId));
+        }
+    }
+
+    private void RefreshFilmstripForAsset(Guid layerId, Guid assetId)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        for (var i = 0; i < Layers.Count; i++)
+        {
+            var layerItem = Layers[i];
+            if (layerItem.LayerId == layerId && layerItem.MediaAssetId == assetId)
+            {
+                RebuildLayerFilmstripTiles(layerItem);
+                break;
+            }
+        }
+    }
+
+    private void RebuildLayerFilmstripTiles(TimelineLayerItem item)
+    {
+        if (!item.MediaAssetId.HasValue || Avalonia.Application.Current is null)
+        {
+            return;
+        }
+
+        var assetId = item.MediaAssetId.Value;
+        var barW = Math.Max(24.0, item.BarWidthPx);
+        const double targetTileWidth = 46.0;
+        var tileCount = Math.Clamp((int)Math.Ceiling(barW / targetTileWidth), 1, 32);
+        var actualTileW = barW / tileCount;
+
+        item.FilmstripTiles.Clear();
+
+        if (item.IsImageLayer)
+        {
+            var imgThumb = _thumbnailCache.TryGetImageThumbnail(assetId);
+            if (imgThumb is not null)
+            {
+                for (var t = 0; t < tileCount; t++)
+                {
+                    item.FilmstripTiles.Add(new TimelineFilmstripTile(imgThumb, actualTileW));
+                }
+            }
+        }
+        else if (item.IsVideoLayer)
+        {
+            // Collect whichever video sample buckets have decoded so far, falling back to nearest available bucket
+            var fallbackThumb = _thumbnailCache.TryGetVideoFilmstripBucket(assetId, 0);
+            for (var t = 0; t < tileCount; t++)
+            {
+                var bucket = tileCount == 1
+                    ? 0
+                    : Math.Clamp((int)Math.Floor(((double)t / tileCount) * TimelineThumbnailCache.VideoFilmstripBucketCount), 0, TimelineThumbnailCache.VideoFilmstripBucketCount - 1);
+
+                var thumb = _thumbnailCache.TryGetVideoFilmstripBucket(assetId, bucket) ?? fallbackThumb;
+                if (thumb is not null)
+                {
+                    fallbackThumb ??= thumb;
+                    item.FilmstripTiles.Add(new TimelineFilmstripTile(thumb, actualTileW));
+                }
+            }
+        }
+
+        item.HasFilmstrip = item.FilmstripTiles.Count > 0;
+    }
+
+    private void ClearLayerFilmstrips()
+    {
+        for (var i = 0; i < Layers.Count; i++)
+        {
+            Layers[i].FilmstripTiles.Clear();
+            Layers[i].HasFilmstrip = false;
+        }
+    }
+
+    public void Dispose()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
+        _session.ActiveCompositionChanged -= OnSessionCompositionOrProjectChanged;
+        _session.LayersChanged -= OnSessionLayersOrAnimationChanged;
+        _session.AnimationChanged -= OnSessionLayersOrAnimationChanged;
+        _session.EffectsChanged -= OnSessionLayersOrAnimationChanged;
+        _session.SelectedLayerChanged -= OnSessionSelectedLayerChanged;
+        _session.ProjectStateChanged -= OnSessionCompositionOrProjectChanged;
+        _playback.FrameChanged -= OnPlaybackFrameChanged;
+        _playback.PlaybackStateChanged -= OnPlaybackStateChanged;
+        if (_undoRedo is not null)
+        {
+            _undoRedo.HistoryChanged -= OnUndoRedoHistoryChanged;
+        }
+        ClearLayerFilmstrips();
+        _thumbnailCache.Dispose();
     }
 }

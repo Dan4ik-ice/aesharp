@@ -11,7 +11,7 @@ using MotionStudio.UI.Services;
 
 namespace MotionStudio.UI.ViewModels;
 
-public sealed partial class ProjectPanelViewModel : ObservableObject
+public sealed partial class ProjectPanelViewModel : ObservableObject, IDisposable
 {
     public const string CategoryAllMedia = "All Media";
     public const string CategoryVideos = "Videos";
@@ -605,8 +605,49 @@ public sealed partial class ProjectPanelViewModel : ObservableObject
         ProjectFileLabel = fileName;
         TotalItemCount = CountLeafItems(_session.CurrentProject.ProjectItems);
         RebuildVisibleItems();
+        PruneUnusedThumbnailBitmaps();
         SyncActiveCompositionSummary();
         NotifyLibraryStateChanged();
+    }
+
+    private void PruneUnusedThumbnailBitmaps()
+    {
+        if (_thumbnailCache.Count == 0)
+        {
+            return;
+        }
+
+        var activeThumbPaths = _session.CurrentProject.MediaAssets
+            .Select(a => a.ThumbnailPath)
+            .Where(p => !string.IsNullOrWhiteSpace(p))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        var staleKeys = _thumbnailCache.Keys
+            .Where(k => !activeThumbPaths.Contains(k!))
+            .ToList();
+
+        foreach (var key in staleKeys)
+        {
+            if (_thumbnailCache.Remove(key, out var bmp))
+            {
+                try { bmp?.Dispose(); } catch { }
+            }
+        }
+    }
+
+    public void Dispose()
+    {
+        Items.Clear();
+        MediaItems.Clear();
+        SelectedMediaItems.Clear();
+        CompositionItems.Clear();
+        GeneratedAssetItems.Clear();
+
+        foreach (var bmp in _thumbnailCache.Values)
+        {
+            try { bmp?.Dispose(); } catch { }
+        }
+        _thumbnailCache.Clear();
     }
 
     private void SyncActiveCompositionSummary()

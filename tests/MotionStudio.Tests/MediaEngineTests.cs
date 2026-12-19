@@ -1001,6 +1001,36 @@ public sealed class MediaEngineTests : IDisposable
         Assert.Equal("0 items", panelVm.HeaderCountLabel);
     }
 
+    [Fact]
+    public async Task Phase85_ClosingProjectAndSqliteCache_ReleaseAllFFmpegAndDatabaseFileLocks()
+    {
+        var (session, _, _, frameDecoder, _, _) = CreateMediaEnvironment();
+        using var _ = frameDecoder;
+
+        var videoPath = TestMediaGenerator.CreateColorSteppedVideo(_tempDir, "lock_check.mp4", 160, 96, fps: 24, totalFrames: 24);
+        await session.ImportMediaAsync([videoPath]);
+        var asset = session.CurrentProject.FindMediaAssetByPath(videoPath)!;
+        session.AddMediaLayer(asset.AssetId, 640, 360);
+
+        // Open persistent FFmpeg decoder session & prefetch worker
+        var decoded = await frameDecoder.DecodeFrameAsync(asset, 0, 24.0);
+        Assert.NotNull(decoded);
+        frameDecoder.RequestPrefetch(asset, 0, 24.0, prefetchFramesAhead: 4);
+        await Task.Delay(80);
+        Assert.True(frameDecoder.CachedFrameCount > 0);
+
+        // Creating a new project MUST clear frameDecoder cache, stop workers, and close native FFmpeg file handles
+        session.CreateNewProject("Clean Slate");
+        Assert.Equal(0, frameDecoder.CachedFrameCount);
+
+        // Verify zero lingering OS file locks on both the video file and the SQLite metadata DB file
+        File.Delete(videoPath);
+        Assert.False(File.Exists(videoPath));
+
+        File.Delete(_dbPath);
+        Assert.False(File.Exists(_dbPath));
+    }
+
     private static (byte R, byte G, byte B) SampleCenterRgb(DecodedFrameData frame)
     {
         int cx = frame.Width / 2;

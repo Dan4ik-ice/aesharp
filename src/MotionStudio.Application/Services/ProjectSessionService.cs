@@ -7,7 +7,7 @@ using MotionStudio.Domain.Media;
 
 namespace MotionStudio.Application.Services;
 
-public sealed class ProjectSessionService : IProjectSessionService
+public sealed class ProjectSessionService : IProjectSessionService, IDisposable
 {
     private readonly IUndoRedoService _undoRedo;
     private readonly IProjectSerializer _serializer;
@@ -64,6 +64,7 @@ public sealed class ProjectSessionService : IProjectSessionService
     public void CreateNewProject(string name = "Untitled Project")
     {
         _undoRedo.Clear();
+        _frameDecoder?.ClearCache();
         _currentProject = Project.CreateDefault(name);
         _selectedLayerId = ActiveComposition?.Layers.FirstOrDefault()?.LayerId;
         SetDirty(false);
@@ -80,6 +81,7 @@ public sealed class ProjectSessionService : IProjectSessionService
         }
 
         _undoRedo.Clear();
+        _frameDecoder?.ClearCache();
         _currentProject = result.Project;
         _selectedLayerId = ActiveComposition?.Layers.FirstOrDefault()?.LayerId;
         SetDirty(false);
@@ -251,6 +253,83 @@ public sealed class ProjectSessionService : IProjectSessionService
 
         var cmd = new AddLayerCommand(comp, layer, 0, OnLayerMutationApplied);
         _undoRedo.Execute(cmd);
+        return layer;
+    }
+
+    public Layer AddTextLayer(
+        string? text = null,
+        TextStyle? style = null,
+        TimeSpan? startTime = null,
+        string? name = null)
+    {
+        var comp = RequireActiveComposition();
+        var defaultName = string.IsNullOrWhiteSpace(name)
+            ? GenerateDefaultLayerName(comp, LayerType.Text)
+            : name.Trim();
+
+        var clampedStartSec = startTime.HasValue && double.IsFinite(startTime.Value.TotalSeconds)
+            ? Math.Clamp(startTime.Value.TotalSeconds, 0.0, Math.Max(0.0, comp.Duration.TotalSeconds - 0.1))
+            : 0.0;
+        var remainingSec = Math.Max(0.25, comp.Duration.TotalSeconds - clampedStartSec);
+
+        var layer = new Layer(
+            Guid.NewGuid(),
+            defaultName,
+            LayerType.Text,
+            Transform.CreateDefault(comp.Width, comp.Height),
+            TimeSpan.FromSeconds(clampedStartSec),
+            TimeSpan.FromSeconds(remainingSec),
+            textContent: string.IsNullOrEmpty(text) ? "Motion Studio" : text,
+            textStyle: (style ?? TextStyle.Default).Validate());
+
+        var cmd = new AddLayerCommand(comp, layer, 0, OnLayerMutationApplied);
+        _undoRedo.Execute(cmd);
+        return layer;
+    }
+
+    public Layer? AddEffectLayer(
+        string effectTypeId,
+        TimeSpan? startTime = null,
+        TimeSpan? duration = null,
+        string? name = null)
+    {
+        var comp = ActiveComposition;
+        if (comp is null || string.IsNullOrWhiteSpace(effectTypeId))
+        {
+            return null;
+        }
+
+        var instance = _effectRegistry.CreateInstance(effectTypeId);
+        if (instance is null)
+        {
+            return null;
+        }
+
+        var compDurationSec = Math.Max(0.25, comp.Duration.TotalSeconds);
+        var clampedStartSec = startTime.HasValue && double.IsFinite(startTime.Value.TotalSeconds)
+            ? Math.Clamp(startTime.Value.TotalSeconds, 0.0, Math.Max(0.0, compDurationSec - 0.1))
+            : 0.0;
+        var remainingSec = Math.Max(0.25, compDurationSec - clampedStartSec);
+        var defaultDurationSec = duration.HasValue && double.IsFinite(duration.Value.TotalSeconds) && duration.Value.TotalSeconds > 0
+            ? Math.Clamp(duration.Value.TotalSeconds, 0.1, remainingSec)
+            : Math.Clamp(Math.Min(4.0, remainingSec), 0.25, remainingSec);
+
+        var layerName = string.IsNullOrWhiteSpace(name)
+            ? $"Fx: {instance.DisplayName}"
+            : name.Trim();
+
+        var layer = new Layer(
+            Guid.NewGuid(),
+            layerName,
+            LayerType.Effect,
+            Transform.CreateDefault(comp.Width, comp.Height),
+            TimeSpan.FromSeconds(clampedStartSec),
+            TimeSpan.FromSeconds(defaultDurationSec),
+            effects: [instance]);
+
+        var cmd = new AddLayerCommand(comp, layer, 0, OnLayerMutationApplied);
+        _undoRedo.Execute(cmd);
+        EffectsChanged?.Invoke(this, EventArgs.Empty);
         return layer;
     }
 
@@ -539,6 +618,11 @@ public sealed class ProjectSessionService : IProjectSessionService
         }
 
         var layer = comp.Layers[index];
+        if (layer.IsLocked)
+        {
+            return false;
+        }
+
         var cmd = new RemoveLayerCommand(comp, layer, index, OnLayerMutationApplied);
         _undoRedo.Execute(cmd);
         return true;
@@ -549,6 +633,10 @@ public sealed class ProjectSessionService : IProjectSessionService
         var comp = RequireActiveComposition();
         var layer = comp.FindLayer(layerId)
             ?? throw new DomainValidationException("Layer not found.", nameof(layerId));
+        if (layer.IsLocked)
+        {
+            return;
+        }
 
         var trimmed = DomainValidation.RequireNonEmptyName(newName, nameof(newName));
         if (string.Equals(layer.Name, trimmed, StringComparison.Ordinal))
@@ -576,6 +664,56 @@ public sealed class ProjectSessionService : IProjectSessionService
         return copy;
     }
 
+    public Layer? SplitLayerAtTime(Guid layerId, TimeSpan splitTime)
+    {
+        var comp = ActiveComposition;
+        if (comp is null)
+        {
+            return null;
+        }
+
+        var index = comp.IndexOfLayer(layerId);
+        if (index < 0)
+        {
+            return null;
+        }
+
+        var source = comp.Layers[index];
+        if (source.IsLocked)
+        {
+            return null;
+        }
+
+        var minSegment = TimeSpan.FromSeconds(0.05);
+        var originalStart = source.StartTime;
+        var originalDuration = source.Duration;
+        var originalEnd = originalStart + originalDuration;
+
+        if (splitTime <= originalStart + minSegment || splitTime >= originalEnd - minSegment)
+        {
+            return null;
+        }
+
+        var leftDuration = splitTime - originalStart;
+        var rightDuration = originalEnd - splitTime;
+
+        var rightSegment = source.Duplicate();
+        rightSegment.Rename($"{source.Name} (Part 2)");
+        rightSegment.SetTiming(splitTime, rightDuration);
+
+        var cmd = new SplitLayerCommand(
+            comp,
+            source,
+            rightSegment,
+            index,
+            originalStart,
+            originalDuration,
+            leftDuration,
+            OnLayerMutationApplied);
+        _undoRedo.Execute(cmd);
+        return rightSegment;
+    }
+
     public void SelectLayer(Guid? layerId)
     {
         var comp = ActiveComposition;
@@ -596,7 +734,7 @@ public sealed class ProjectSessionService : IProjectSessionService
     {
         var comp = RequireActiveComposition();
         var currentIndex = comp.IndexOfLayer(layerId);
-        if (currentIndex < 0)
+        if (currentIndex < 0 || comp.Layers[currentIndex].IsLocked)
         {
             return false;
         }
@@ -637,6 +775,11 @@ public sealed class ProjectSessionService : IProjectSessionService
     public void SetLayerOpacity(Guid layerId, double opacity)
     {
         var layer = RequireLayer(layerId);
+        if (layer.IsLocked)
+        {
+            return;
+        }
+
         var clamped = DomainValidation.ValidateOpacity(opacity);
         if (Math.Abs(layer.Opacity - clamped) <= 0.0001)
         {
@@ -653,6 +796,11 @@ public sealed class ProjectSessionService : IProjectSessionService
     public void UpdateLayerTransform(Guid layerId, Transform newTransform)
     {
         var layer = RequireLayer(layerId);
+        if (layer.IsLocked)
+        {
+            return;
+        }
+
         var validated = newTransform.Validate();
         if (Equals(layer.Transform, validated))
         {
@@ -708,7 +856,7 @@ public sealed class ProjectSessionService : IProjectSessionService
     public void SetLayerText(Guid layerId, string text)
     {
         var layer = RequireLayer(layerId);
-        if (layer.LayerType != LayerType.Text)
+        if (layer.IsLocked || layer.LayerType != LayerType.Text)
         {
             return;
         }
@@ -720,6 +868,183 @@ public sealed class ProjectSessionService : IProjectSessionService
         }
 
         _undoRedo.Execute(new SetLayerTextCommand(layer, normalized, OnLayerContentMutationApplied));
+    }
+
+    public void UpdateLayerTextStyle(Guid layerId, TextStyle newStyle, string? description = null)
+    {
+        ArgumentNullException.ThrowIfNull(newStyle);
+        var layer = RequireLayer(layerId);
+        if (layer.IsLocked || layer.LayerType != LayerType.Text)
+        {
+            return;
+        }
+
+        var validated = newStyle.Validate();
+        if (Equals(layer.TextStyle, validated))
+        {
+            return;
+        }
+
+        _undoRedo.Execute(new UpdateLayerTextStyleCommand(
+            layer,
+            validated,
+            description ?? $"Update Text Style ({layer.Name})",
+            OnLayerContentMutationApplied));
+    }
+
+    public void UpdateLayerTiming(Guid layerId, TimeSpan newStartTime, TimeSpan newDuration)
+    {
+        var comp = RequireActiveComposition();
+        var layer = RequireLayer(layerId);
+        if (layer.IsLocked)
+        {
+            return;
+        }
+
+        var (clampedStart, clampedDuration) = ClampTimingToComposition(comp, newStartTime, newDuration);
+        if (Math.Abs((layer.StartTime - clampedStart).TotalSeconds) < 0.0005 &&
+            Math.Abs((layer.Duration - clampedDuration).TotalSeconds) < 0.0005)
+        {
+            return;
+        }
+
+        _undoRedo.Execute(new UpdateLayerTimingCommand(layer, clampedStart, clampedDuration, OnLayerMutationApplied));
+    }
+
+    public void PreviewLayerTiming(Guid layerId, TimeSpan previewStartTime, TimeSpan previewDuration)
+    {
+        var comp = ActiveComposition;
+        var layer = comp?.FindLayer(layerId);
+        if (comp is null || layer is null || layer.IsLocked)
+        {
+            return;
+        }
+
+        var (clampedStart, clampedDuration) = ClampTimingToComposition(comp, previewStartTime, previewDuration);
+        if (Math.Abs((layer.StartTime - clampedStart).TotalSeconds) < 0.0005 &&
+            Math.Abs((layer.Duration - clampedDuration).TotalSeconds) < 0.0005)
+        {
+            return;
+        }
+
+        layer.SetTiming(clampedStart, clampedDuration);
+        _currentProject.TouchModified();
+        SetDirty(true);
+        if (layer.LayerType == LayerType.Audio)
+        {
+            SyncAudioEngine();
+        }
+        LayersChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    public void CommitLayerTiming(
+        Guid layerId,
+        TimeSpan initialStartTime,
+        TimeSpan initialDuration,
+        TimeSpan finalStartTime,
+        TimeSpan finalDuration)
+    {
+        var comp = ActiveComposition;
+        var layer = comp?.FindLayer(layerId);
+        if (comp is null || layer is null || layer.IsLocked)
+        {
+            return;
+        }
+
+        var (validInitStart, validInitDur) = ClampTimingToComposition(comp, initialStartTime, initialDuration);
+        var (validFinalStart, validFinalDur) = ClampTimingToComposition(comp, finalStartTime, finalDuration);
+
+        if (Math.Abs((validInitStart - validFinalStart).TotalSeconds) < 0.0005 &&
+            Math.Abs((validInitDur - validFinalDur).TotalSeconds) < 0.0005)
+        {
+            layer.SetTiming(validInitStart, validInitDur);
+            LayersChanged?.Invoke(this, EventArgs.Empty);
+            return;
+        }
+
+        layer.SetTiming(validInitStart, validInitDur);
+        _undoRedo.Execute(new UpdateLayerTimingCommand(layer, validFinalStart, validFinalDur, OnLayerMutationApplied));
+    }
+
+    public void CommitLayerTimingAndReorder(
+        Guid layerId,
+        TimeSpan initialStartTime,
+        TimeSpan initialDuration,
+        TimeSpan finalStartTime,
+        TimeSpan finalDuration,
+        int targetIndex)
+    {
+        var comp = ActiveComposition;
+        var currentIndex = comp?.IndexOfLayer(layerId) ?? -1;
+        if (comp is null || currentIndex < 0)
+        {
+            return;
+        }
+
+        var layer = comp.Layers[currentIndex];
+        if (layer.IsLocked)
+        {
+            return;
+        }
+
+        var (validInitStart, validInitDur) = ClampTimingToComposition(comp, initialStartTime, initialDuration);
+        var (validFinalStart, validFinalDur) = ClampTimingToComposition(comp, finalStartTime, finalDuration);
+        var clampedTarget = Math.Clamp(targetIndex, 0, comp.Layers.Count - 1);
+
+        var timingChanged =
+            Math.Abs((validInitStart - validFinalStart).TotalSeconds) >= 0.0005 ||
+            Math.Abs((validInitDur - validFinalDur).TotalSeconds) >= 0.0005;
+        var orderChanged = clampedTarget != currentIndex;
+
+        if (!timingChanged && !orderChanged)
+        {
+            layer.SetTiming(validInitStart, validInitDur);
+            LayersChanged?.Invoke(this, EventArgs.Empty);
+            return;
+        }
+
+        if (!orderChanged)
+        {
+            layer.SetTiming(validInitStart, validInitDur);
+            _undoRedo.Execute(new UpdateLayerTimingCommand(layer, validFinalStart, validFinalDur, OnLayerMutationApplied));
+            return;
+        }
+
+        if (!timingChanged)
+        {
+            layer.SetTiming(validInitStart, validInitDur);
+            _undoRedo.Execute(new ReorderLayerCommand(comp, layerId, currentIndex, clampedTarget, OnLayerMutationApplied));
+            return;
+        }
+
+        layer.SetTiming(validInitStart, validInitDur);
+        _undoRedo.Execute(new MoveAndReorderLayerCommand(
+            comp,
+            layer,
+            currentIndex,
+            clampedTarget,
+            validInitStart,
+            validInitDur,
+            validFinalStart,
+            validFinalDur,
+            OnLayerMutationApplied));
+    }
+
+    private static (TimeSpan Start, TimeSpan Duration) ClampTimingToComposition(
+        Composition comp,
+        TimeSpan rawStart,
+        TimeSpan rawDuration)
+    {
+        var compSec = Math.Max(0.2, comp.Duration.TotalSeconds);
+        const double minDurSec = 0.1;
+        var startSec = double.IsFinite(rawStart.TotalSeconds)
+            ? Math.Clamp(rawStart.TotalSeconds, 0.0, Math.Max(0.0, compSec - minDurSec))
+            : 0.0;
+        var maxDurSec = Math.Max(minDurSec, compSec - startSec);
+        var durSec = double.IsFinite(rawDuration.TotalSeconds)
+            ? Math.Clamp(rawDuration.TotalSeconds, minDurSec, maxDurSec)
+            : minDurSec;
+        return (TimeSpan.FromSeconds(startSec), TimeSpan.FromSeconds(durSec));
     }
 
     public void UpdateLayerCrop(Guid layerId, CropRect newCrop, CropAspectPreset? aspectPreset = null)
@@ -754,6 +1079,7 @@ public sealed class ProjectSessionService : IProjectSessionService
         {
             _selectedLayerId = preferredSelectedLayerId;
         }
+        LayersChanged?.Invoke(this, EventArgs.Empty);
         SelectedLayerChanged?.Invoke(this, EventArgs.Empty);
     }
 
@@ -773,6 +1099,11 @@ public sealed class ProjectSessionService : IProjectSessionService
     public bool RemoveKeyframe(Guid layerId, AnimatedPropertyType propertyType, Guid keyframeId)
     {
         var layer = RequireLayer(layerId);
+        if (layer.IsLocked)
+        {
+            return false;
+        }
+
         var prop = layer.GetAnimatedProperty(propertyType);
         var kf = prop?.FindKeyframe(keyframeId);
         if (kf is null)
@@ -787,6 +1118,11 @@ public sealed class ProjectSessionService : IProjectSessionService
     public bool MoveKeyframe(Guid layerId, AnimatedPropertyType propertyType, Guid keyframeId, long newFrame)
     {
         var layer = RequireLayer(layerId);
+        if (layer.IsLocked)
+        {
+            return false;
+        }
+
         var prop = layer.GetAnimatedProperty(propertyType);
         var kf = prop?.FindKeyframe(keyframeId);
         if (kf is null || newFrame < 0 || kf.Frame == newFrame || prop!.HasDuplicateAtFrame(newFrame, keyframeId))
@@ -801,6 +1137,11 @@ public sealed class ProjectSessionService : IProjectSessionService
     public void UpdateKeyframeValue(Guid layerId, AnimatedPropertyType propertyType, Guid keyframeId, double newValue)
     {
         var layer = RequireLayer(layerId);
+        if (layer.IsLocked)
+        {
+            return;
+        }
+
         var kf = layer.GetAnimatedProperty(propertyType)?.FindKeyframe(keyframeId);
         if (kf is null || Math.Abs(kf.Value - newValue) <= 0.0001)
         {
@@ -816,9 +1157,14 @@ public sealed class ProjectSessionService : IProjectSessionService
         Guid keyframeId,
         KeyframeInterpolation interpolation,
         BezierHandle? inHandle = null,
-        BezierHandle? outHandle = null)
+        BezierHandle? outHandle = null,
+        TangentMode? tangentMode = null)
     {
         var layer = RequireLayer(layerId);
+        if (layer.IsLocked)
+        {
+            return;
+        }
         var kf = layer.GetAnimatedProperty(propertyType)?.FindKeyframe(keyframeId);
         if (kf is null)
         {
@@ -832,7 +1178,224 @@ public sealed class ProjectSessionService : IProjectSessionService
             interpolation,
             inHandle,
             outHandle,
+            tangentMode,
             OnAnimationMutationApplied));
+    }
+
+    public void PreviewKeyframeTangents(Guid layerId, IReadOnlyList<KeyframeTangentChange> changes)
+    {
+        if (changes is null || changes.Count == 0)
+        {
+            return;
+        }
+
+        var layer = RequireLayer(layerId);
+        if (layer.IsLocked)
+        {
+            return;
+        }
+
+        var changed = false;
+        foreach (var item in changes)
+        {
+            var kf = layer.GetAnimatedProperty(item.PropertyType)?.FindKeyframe(item.KeyframeId);
+            if (kf is null)
+            {
+                continue;
+            }
+
+            kf.Interpolation = item.Interpolation;
+            kf.SetHandles(item.InHandle, item.OutHandle, item.TangentMode);
+            changed = true;
+        }
+
+        if (changed)
+        {
+            AnimationChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    public void CommitKeyframeTangents(
+        Guid layerId,
+        IReadOnlyList<KeyframeTangentChange> initialStates,
+        IReadOnlyList<KeyframeTangentChange> finalStates,
+        string description = "Edit Bezier Tangents")
+    {
+        if (initialStates is null || finalStates is null || finalStates.Count == 0)
+        {
+            return;
+        }
+
+        var layer = RequireLayer(layerId);
+        if (layer.IsLocked)
+        {
+            return;
+        }
+
+        _undoRedo.Execute(new CommitKeyframeTangentsCommand(
+            layer,
+            [.. initialStates],
+            [.. finalStates],
+            string.IsNullOrWhiteSpace(description) ? "Edit Bezier Tangents" : description,
+            OnAnimationMutationApplied));
+    }
+
+    public void BatchUpdateKeyframeInterpolation(
+        Guid layerId,
+        IReadOnlyList<(AnimatedPropertyType PropertyType, Guid KeyframeId)> targets,
+        KeyframeInterpolation interpolation,
+        BezierHandle? inHandle = null,
+        BezierHandle? outHandle = null,
+        TangentMode? tangentMode = null)
+    {
+        if (targets is null || targets.Count == 0)
+        {
+            return;
+        }
+
+        var layer = RequireLayer(layerId);
+        if (layer.IsLocked)
+        {
+            return;
+        }
+
+        var (defaultIn, defaultOut) = BezierHandle.GetDefaultHandles(interpolation);
+        var initialStates = new List<KeyframeTangentChange>(targets.Count);
+        var finalStates = new List<KeyframeTangentChange>(targets.Count);
+
+        foreach (var (propType, kfId) in targets.Distinct())
+        {
+            var kf = layer.GetAnimatedProperty(propType)?.FindKeyframe(kfId);
+            if (kf is null)
+            {
+                continue;
+            }
+
+            initialStates.Add(new KeyframeTangentChange(
+                propType,
+                kfId,
+                kf.Interpolation,
+                kf.EffectiveInHandle with { },
+                kf.EffectiveOutHandle with { },
+                kf.TangentMode));
+
+            finalStates.Add(new KeyframeTangentChange(
+                propType,
+                kfId,
+                interpolation,
+                (inHandle ?? defaultIn).Validate(),
+                (outHandle ?? defaultOut).Validate(),
+                tangentMode ?? kf.TangentMode));
+        }
+
+        if (finalStates.Count == 0)
+        {
+            return;
+        }
+
+        var desc = finalStates.Count == 1
+            ? $"Easing ({interpolation})"
+            : $"Easing ({interpolation}) × {finalStates.Count}";
+        _undoRedo.Execute(new CommitKeyframeTangentsCommand(
+            layer,
+            initialStates,
+            finalStates,
+            desc,
+            OnAnimationMutationApplied));
+    }
+
+    public void PreviewBatchMoveKeyframes(Guid layerId, IReadOnlyList<KeyframeTransformDelta> targets)
+    {
+        if (targets is null || targets.Count == 0)
+        {
+            return;
+        }
+
+        var layer = RequireLayer(layerId);
+        if (layer.IsLocked)
+        {
+            return;
+        }
+
+        var touchedProps = new HashSet<AnimatedProperty>();
+        foreach (var target in targets)
+        {
+            var prop = layer.GetAnimatedProperty(target.PropertyType);
+            var kf = prop?.FindKeyframe(target.KeyframeId);
+            if (prop is null || kf is null)
+            {
+                continue;
+            }
+
+            kf.SetFrame(Math.Max(0L, target.Frame));
+            kf.SetValue(target.Value);
+            touchedProps.Add(prop);
+        }
+
+        if (touchedProps.Count > 0)
+        {
+            foreach (var prop in touchedProps)
+            {
+                prop.SortKeyframes();
+            }
+
+            AnimationChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    public void CommitBatchMoveKeyframes(
+        Guid layerId,
+        IReadOnlyList<KeyframeTransformDelta> initialStates,
+        IReadOnlyList<KeyframeTransformDelta> finalStates)
+    {
+        if (initialStates is null || finalStates is null || finalStates.Count == 0)
+        {
+            return;
+        }
+
+        var layer = RequireLayer(layerId);
+        if (layer.IsLocked)
+        {
+            return;
+        }
+
+        _undoRedo.Execute(new CommitBatchMoveKeyframesCommand(
+            layer,
+            [.. initialStates],
+            [.. finalStates],
+            OnAnimationMutationApplied));
+    }
+
+    public int BatchRemoveKeyframes(Guid layerId, IReadOnlyList<(AnimatedPropertyType PropertyType, Guid KeyframeId)> targets)
+    {
+        if (targets is null || targets.Count == 0)
+        {
+            return 0;
+        }
+
+        var layer = RequireLayer(layerId);
+        if (layer.IsLocked)
+        {
+            return 0;
+        }
+
+        var found = new List<(AnimatedPropertyType PropertyType, Keyframe Keyframe)>(targets.Count);
+        foreach (var (propType, kfId) in targets.Distinct())
+        {
+            var kf = layer.GetAnimatedProperty(propType)?.FindKeyframe(kfId);
+            if (kf is not null)
+            {
+                found.Add((propType, kf));
+            }
+        }
+
+        if (found.Count == 0)
+        {
+            return 0;
+        }
+
+        _undoRedo.Execute(new BatchRemoveKeyframesCommand(layer, found, OnAnimationMutationApplied));
+        return found.Count;
     }
 
     public void CopyKeyframes(IEnumerable<(AnimatedPropertyType PropertyType, Keyframe Keyframe)> keyframes)
@@ -852,6 +1415,10 @@ public sealed class ProjectSessionService : IProjectSessionService
         }
 
         var layer = RequireLayer(targetLayerId);
+        if (layer.IsLocked)
+        {
+            return [];
+        }
         var minFrame = _keyframeClipboard.Min(k => k.Keyframe.Frame);
         var pasted = new List<(AnimatedPropertyType PropertyType, Keyframe Keyframe)>();
 
@@ -1139,6 +1706,7 @@ public sealed class ProjectSessionService : IProjectSessionService
             LayerType.Shape => "Shape Layer",
             LayerType.Solid => "Solid Layer",
             LayerType.Audio => "Audio Layer",
+            LayerType.Effect => "Effect Layer",
             _ => "Layer"
         };
 
@@ -1165,5 +1733,11 @@ public sealed class ProjectSessionService : IProjectSessionService
         LayersChanged?.Invoke(this, EventArgs.Empty);
         SelectedLayerChanged?.Invoke(this, EventArgs.Empty);
         EffectsChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    public void Dispose()
+    {
+        _keyframeClipboard.Clear();
+        _importGate.Dispose();
     }
 }

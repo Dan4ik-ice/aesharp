@@ -29,6 +29,8 @@ internal sealed class D3D11DeviceResources : IDisposable
     public ID3D11PixelShader DropShadowCompositePixelShader { get; }
     public ID3D11PixelShader ColorCorrectionPixelShader { get; }
     public ID3D11PixelShader BasicEffectPixelShader { get; }
+    public ID3D11PixelShader StylizeDistortPixelShader { get; }
+    public ID3D11PixelShader MotionRetroPixelShader { get; }
     public ID3D11PixelShader FinalEffectPresentPixelShader { get; }
     public ID3D11InputLayout QuadInputLayout { get; }
     public ID3D11Buffer QuadVertexBuffer { get; }
@@ -74,6 +76,8 @@ internal sealed class D3D11DeviceResources : IDisposable
         DropShadowCompositePixelShader = device.CreatePixelShader(CompileShader(D3D11EffectShaders.HlslSource, "PsDropShadowComposite", "ps_5_0"));
         ColorCorrectionPixelShader = device.CreatePixelShader(CompileShader(D3D11EffectShaders.HlslSource, "PsColorCorrection", "ps_5_0"));
         BasicEffectPixelShader = device.CreatePixelShader(CompileShader(D3D11EffectShaders.HlslSource, "PsBasicEffect", "ps_5_0"));
+        StylizeDistortPixelShader = device.CreatePixelShader(CompileShader(D3D11EffectShaders.HlslSource, "PsStylizeDistortEffect", "ps_5_0"));
+        MotionRetroPixelShader = device.CreatePixelShader(CompileShader(D3D11EffectShaders.HlslSource, "PsMotionRetroEffect", "ps_5_0"));
         FinalEffectPresentPixelShader = device.CreatePixelShader(CompileShader(D3D11EffectShaders.HlslSource, "PsFinalEffectPresent", "ps_5_0"));
 
         var inputElements = new[]
@@ -302,6 +306,8 @@ internal sealed class D3D11DeviceResources : IDisposable
         QuadVertexBuffer.Dispose();
         QuadInputLayout.Dispose();
         FinalEffectPresentPixelShader.Dispose();
+        MotionRetroPixelShader.Dispose();
+        StylizeDistortPixelShader.Dispose();
         BasicEffectPixelShader.Dispose();
         ColorCorrectionPixelShader.Dispose();
         DropShadowCompositePixelShader.Dispose();

@@ -1,40 +1,58 @@
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-  <!-- Base Typography & Window Surface -->
+  <!-- Base Deep Black Window Surface & Typography -->
   <Style Selector="Window">
     <Setter Property="Background" Value="{StaticResource StudioBgDeepBrush}" />
     <Setter Property="Foreground" Value="{StaticResource StudioTextPrimaryBrush}" />
     <Setter Property="FontSize" Value="12" />
   </Style>
 
-  <!-- Panel Container -->
+  <!-- Floating Matte Dark Island Panel (#111115 + 1px glass-edge gradient border + CornerRadius 14) -->
   <Style Selector="Border.studio-panel">
     <Setter Property="Background" Value="{StaticResource StudioBgPanelBrush}" />
-    <Setter Property="BorderBrush" Value="{StaticResource StudioBorderBrush}" />
+    <Setter Property="BorderBrush" Value="{StaticResource StudioIslandBorderBrush}" />
     <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="CornerRadius" Value="4" />
+    <Setter Property="CornerRadius" Value="14" />
     <Setter Property="ClipToBounds" Value="True" />
   </Style>
 
-  <!-- Panel Header -->
-  <Style Selector="Border.studio-panel-header">
-    <Setter Property="Background" Value="{StaticResource StudioBgHeaderBrush}" />
-    <Setter Property="BorderBrush" Value="{StaticResource StudioBorderSubtleBrush}" />
-    <Setter Property="BorderThickness" Value="0,0,0,1" />
-    <Setter Property="Padding" Value="10,0" />
-    <Setter Property="Height" Value="30" />
+  <!-- Liquid Glass Floating Card / Toolbar / Modal Surface -->
+  <Style Selector="Border.liquid-glass">
+    <Setter Property="Background" Value="{StaticResource LiquidGlassBgBrush}" />
+    <Setter Property="BorderBrush" Value="{StaticResource LiquidGlassBorderBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="18" />
+    <Setter Property="BoxShadow" Value="0 14 36 0 #99000000" />
   </Style>
 
-  <!-- Restrained Neutral Active Tab Indicator (no blue decorative lines on every panel) -->
+  <!-- Liquid Glass Compact Pill Container (Segmented Switcher / Floating Tool Pill) -->
+  <Style Selector="Border.liquid-glass-pill">
+    <Setter Property="Background" Value="{StaticResource LiquidGlassBgBrush}" />
+    <Setter Property="BorderBrush" Value="{StaticResource LiquidGlassBorderBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="999" />
+    <Setter Property="BoxShadow" Value="0 8 24 0 #80000000" />
+  </Style>
+
+  <!-- Clean Panel Header inside Floating Island -->
+  <Style Selector="Border.studio-panel-header">
+    <Setter Property="Background" Value="#07FFFFFF" />
+    <Setter Property="BorderBrush" Value="{StaticResource StudioBorderSubtleBrush}" />
+    <Setter Property="BorderThickness" Value="0,0,0,1" />
+    <Setter Property="Padding" Value="12,0" />
+    <Setter Property="Height" Value="36" />
+  </Style>
+
+  <!-- Subtle Active Tab Indicator -->
   <Style Selector="Border.panel-tab-active">
-    <Setter Property="BorderBrush" Value="#7A828F" />
-    <Setter Property="BorderThickness" Value="0,0,0,1.5" />
+    <Setter Property="BorderBrush" Value="{StaticResource StudioAccentBrush}" />
+    <Setter Property="BorderThickness" Value="0,0,0,2" />
     <Setter Property="Padding" Value="2,0" />
     <Setter Property="VerticalAlignment" Value="Stretch" />
   </Style>
 
   <Style Selector="TextBlock.panel-title">
-    <Setter Property="FontSize" Value="11.5" />
+    <Setter Property="FontSize" Value="12" />
     <Setter Property="FontWeight" Value="SemiBold" />
     <Setter Property="Foreground" Value="{StaticResource StudioTextPrimaryBrush}" />
     <Setter Property="VerticalAlignment" Value="Center" />
@@ -50,7 +68,7 @@
   <Style Selector="TextBlock.section-heading">
     <Setter Property="FontSize" Value="10" />
     <Setter Property="FontWeight" Value="SemiBold" />
-    <Setter Property="LetterSpacing" Value="0.7" />
+    <Setter Property="LetterSpacing" Value="0.8" />
     <Setter Property="Foreground" Value="{StaticResource StudioTextMutedBrush}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
@@ -62,147 +80,181 @@
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
 
-  <!-- Menu Bar -->
-  <Style Selector="Menu.studio-menu">
-    <Setter Property="Background" Value="Transparent" />
-    <Setter Property="Height" Value="26" />
-    <Setter Property="Padding" Value="2,0" />
-  </Style>
-  <Style Selector="Menu.studio-menu > MenuItem">
-    <Setter Property="FontSize" Value="11.5" />
-    <Setter Property="Padding" Value="8,3" />
-    <Setter Property="Foreground" Value="{StaticResource StudioTextSecondaryBrush}" />
-  </Style>
-  <Style Selector="Menu.studio-menu > MenuItem:pointerover /template/ Border#PART_LayoutRoot">
-    <Setter Property="Background" Value="{StaticResource StudioBgControlBrush}" />
-  </Style>
-  <Style Selector="Menu.studio-menu > MenuItem:pointerover">
-    <Setter Property="Foreground" Value="{StaticResource StudioTextPrimaryBrush}" />
-  </Style>
-  <Style Selector="Menu.studio-menu > MenuItem:selected /template/ Border#PART_LayoutRoot">
-    <Setter Property="Background" Value="{StaticResource StudioBgControlBrush}" />
-  </Style>
-
-  <!-- ContextMenu & MenuFlyout -->
+  <!-- Liquid Glass ContextMenu & MenuFlyout -->
   <Style Selector="ContextMenu">
-    <Setter Property="Background" Value="{StaticResource StudioBgElevatedBrush}" />
-    <Setter Property="BorderBrush" Value="{StaticResource StudioBorderBrush}" />
+    <Setter Property="Background" Value="{StaticResource LiquidGlassFlyoutBgBrush}" />
+    <Setter Property="BorderBrush" Value="{StaticResource LiquidGlassBorderBrush}" />
     <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="CornerRadius" Value="4" />
-    <Setter Property="Padding" Value="2,4" />
+    <Setter Property="CornerRadius" Value="14" />
+    <Setter Property="Padding" Value="4,6" />
+  </Style>
+  <Style Selector="MenuFlyoutPresenter">
+    <Setter Property="Background" Value="{StaticResource LiquidGlassFlyoutBgBrush}" />
+    <Setter Property="BorderBrush" Value="{StaticResource LiquidGlassBorderBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="14" />
+    <Setter Property="Padding" Value="4,6" />
   </Style>
   <Style Selector="MenuItem">
     <Setter Property="FontSize" Value="11.5" />
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="Padding" Value="10,6" />
   </Style>
 
-  <!-- Ordinary Neutral Graphite Button -->
+  <!-- Glass Pill Button (soft translucent surface, no harsh rectangle border) -->
   <Style Selector="Button.studio-btn">
-    <Setter Property="Background" Value="{StaticResource StudioBgControlBrush}" />
+    <Setter Property="Background" Value="#14FFFFFF" />
     <Setter Property="Foreground" Value="{StaticResource StudioTextPrimaryBrush}" />
-    <Setter Property="BorderBrush" Value="{StaticResource StudioBorderBrush}" />
-    <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="CornerRadius" Value="4" />
-    <Setter Property="Padding" Value="9,4" />
-    <Setter Property="FontSize" Value="11" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="CornerRadius" Value="999" />
+    <Setter Property="Padding" Value="12,5" />
+    <Setter Property="FontSize" Value="11.5" />
     <Setter Property="FontWeight" Value="Medium" />
     <Setter Property="HorizontalContentAlignment" Value="Center" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
     <Setter Property="Cursor" Value="Hand" />
   </Style>
   <Style Selector="Button.studio-btn:pointerover /template/ ContentPresenter">
-    <Setter Property="Background" Value="{StaticResource StudioBgControlHoverBrush}" />
-    <Setter Property="BorderBrush" Value="#464D57" />
+    <Setter Property="Background" Value="#22FFFFFF" />
+    <Setter Property="Foreground" Value="#FFFFFF" />
   </Style>
   <Style Selector="Button.studio-btn:pressed /template/ ContentPresenter">
-    <Setter Property="Background" Value="{StaticResource StudioBgControlPressedBrush}" />
+    <Setter Property="Background" Value="#0EFFFFFF" />
   </Style>
   <Style Selector="Button.studio-btn:disabled">
-    <Setter Property="Opacity" Value="0.45" />
+    <Setter Property="Opacity" Value="0.38" />
   </Style>
 
-  <!-- Primary Accent Button (used sparingly for primary actions only, e.g. Import Media CTA) -->
-  <Style Selector="Button.studio-btn-accent">
-    <Setter Property="Background" Value="{StaticResource StudioAccentBrush}" />
-    <Setter Property="Foreground" Value="#FFFFFF" />
-    <Setter Property="BorderBrush" Value="{StaticResource StudioAccentBrush}" />
+  <!-- Liquid Glass Header Action Button (subtle top-edge sheen) -->
+  <Style Selector="Button.glass-btn">
+    <Setter Property="Background" Value="#16FFFFFF" />
+    <Setter Property="Foreground" Value="{StaticResource StudioTextPrimaryBrush}" />
+    <Setter Property="BorderBrush" Value="{StaticResource LiquidGlassBorderBrush}" />
     <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="CornerRadius" Value="4" />
-    <Setter Property="Padding" Value="10,4" />
-    <Setter Property="FontSize" Value="11" />
+    <Setter Property="CornerRadius" Value="999" />
+    <Setter Property="Padding" Value="13,5" />
+    <Setter Property="FontSize" Value="11.5" />
+    <Setter Property="FontWeight" Value="Medium" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="Cursor" Value="Hand" />
+  </Style>
+  <Style Selector="Button.glass-btn:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="#24FFFFFF" />
+    <Setter Property="BorderBrush" Value="#3AFFFFFF" />
+    <Setter Property="Foreground" Value="#FFFFFF" />
+  </Style>
+  <Style Selector="Button.glass-btn:pressed /template/ ContentPresenter">
+    <Setter Property="Background" Value="#12FFFFFF" />
+  </Style>
+
+  <!-- Primary Neon Blue Accent Pill Button (#0A84FF gradient) -->
+  <Style Selector="Button.studio-btn-accent">
+    <Setter Property="Background" Value="{StaticResource StudioAccentGradientBrush}" />
+    <Setter Property="Foreground" Value="#FFFFFF" />
+    <Setter Property="BorderBrush" Value="#33FFFFFF" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="999" />
+    <Setter Property="Padding" Value="14,5" />
+    <Setter Property="FontSize" Value="11.5" />
     <Setter Property="FontWeight" Value="SemiBold" />
     <Setter Property="HorizontalContentAlignment" Value="Center" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
     <Setter Property="Cursor" Value="Hand" />
   </Style>
   <Style Selector="Button.studio-btn-accent:pointerover /template/ ContentPresenter">
-    <Setter Property="Background" Value="{StaticResource StudioAccentHoverBrush}" />
-    <Setter Property="BorderBrush" Value="{StaticResource StudioAccentHoverBrush}" />
+    <Setter Property="Background" Value="{StaticResource StudioAccentGradientHoverBrush}" />
+    <Setter Property="BorderBrush" Value="#48FFFFFF" />
   </Style>
   <Style Selector="Button.studio-btn-accent:pressed /template/ ContentPresenter">
     <Setter Property="Background" Value="{StaticResource StudioAccentPressedBrush}" />
-    <Setter Property="BorderBrush" Value="{StaticResource StudioAccentPressedBrush}" />
   </Style>
   <Style Selector="Button.studio-btn-accent:disabled">
-    <Setter Property="Opacity" Value="0.45" />
+    <Setter Property="Opacity" Value="0.4" />
   </Style>
 
-  <!-- Neutral Pill / Filter Chip Button (lifted graphite active state, no loud blue fill) -->
+  <!-- Borderless Pill / Segmented Filter Chip Button -->
   <Style Selector="Button.chip-btn">
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="Foreground" Value="{StaticResource StudioTextSecondaryBrush}" />
     <Setter Property="BorderBrush" Value="Transparent" />
-    <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="CornerRadius" Value="4" />
-    <Setter Property="Padding" Value="7,2" />
-    <Setter Property="FontSize" Value="10.5" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="CornerRadius" Value="999" />
+    <Setter Property="Padding" Value="10,4" />
+    <Setter Property="FontSize" Value="11" />
     <Setter Property="FontWeight" Value="Medium" />
     <Setter Property="Cursor" Value="Hand" />
   </Style>
   <Style Selector="Button.chip-btn:pointerover /template/ ContentPresenter">
-    <Setter Property="Background" Value="{StaticResource StudioBgControlBrush}" />
+    <Setter Property="Background" Value="{StaticResource LiquidGlassHoverBrush}" />
     <Setter Property="Foreground" Value="{StaticResource StudioTextPrimaryBrush}" />
   </Style>
   <Style Selector="Button.chip-btn.active /template/ ContentPresenter">
-    <Setter Property="Background" Value="{StaticResource StudioToggleCheckedBgBrush}" />
-    <Setter Property="BorderBrush" Value="{StaticResource StudioToggleCheckedBorderBrush}" />
-    <Setter Property="Foreground" Value="{StaticResource StudioTextPrimaryBrush}" />
+    <Setter Property="Background" Value="#24FFFFFF" />
+    <Setter Property="Foreground" Value="#FFFFFF" />
   </Style>
   <Style Selector="Button.chip-btn.active">
-    <Setter Property="Foreground" Value="{StaticResource StudioTextPrimaryBrush}" />
+    <Setter Property="Foreground" Value="#FFFFFF" />
+    <Setter Property="FontWeight" Value="SemiBold" />
   </Style>
 
-  <!-- Compact Icon Button -->
+  <!-- Accent Segmented Workspace Pill Chip -->
+  <Style Selector="Button.seg-btn">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{StaticResource StudioTextSecondaryBrush}" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="CornerRadius" Value="999" />
+    <Setter Property="Padding" Value="12,4" />
+    <Setter Property="FontSize" Value="11" />
+    <Setter Property="FontWeight" Value="Medium" />
+    <Setter Property="Cursor" Value="Hand" />
+  </Style>
+  <Style Selector="Button.seg-btn:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="#16FFFFFF" />
+    <Setter Property="Foreground" Value="#FFFFFF" />
+  </Style>
+  <Style Selector="Button.seg-btn.active /template/ ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource StudioAccentBrush}" />
+    <Setter Property="Foreground" Value="#FFFFFF" />
+  </Style>
+  <Style Selector="Button.seg-btn.active">
+    <Setter Property="Foreground" Value="#FFFFFF" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+
+  <!-- Borderless Pill Icon Button (transparent at rest, soft glass #1AFFFFFF hover) -->
   <Style Selector="Button.icon-btn">
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="Foreground" Value="{StaticResource StudioTextSecondaryBrush}" />
-    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="BorderThickness" Value="0" />
     <Setter Property="BorderBrush" Value="Transparent" />
-    <Setter Property="CornerRadius" Value="3" />
-    <Setter Property="Width" Value="26" />
-    <Setter Property="Height" Value="24" />
+    <Setter Property="CornerRadius" Value="999" />
+    <Setter Property="Width" Value="28" />
+    <Setter Property="Height" Value="26" />
     <Setter Property="Padding" Value="0" />
     <Setter Property="HorizontalContentAlignment" Value="Center" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
     <Setter Property="Cursor" Value="Hand" />
   </Style>
   <Style Selector="Button.icon-btn:pointerover /template/ ContentPresenter">
-    <Setter Property="Background" Value="{StaticResource StudioBgControlHoverBrush}" />
-    <Setter Property="Foreground" Value="{StaticResource StudioTextPrimaryBrush}" />
+    <Setter Property="Background" Value="{StaticResource LiquidGlassHoverBrush}" />
+    <Setter Property="Foreground" Value="#FFFFFF" />
   </Style>
   <Style Selector="Button.icon-btn:pressed /template/ ContentPresenter">
-    <Setter Property="Background" Value="{StaticResource StudioBgControlPressedBrush}" />
+    <Setter Property="Background" Value="#10FFFFFF" />
   </Style>
   <Style Selector="Button.icon-btn:disabled">
-    <Setter Property="Opacity" Value="0.35" />
+    <Setter Property="Opacity" Value="0.32" />
   </Style>
 
-  <!-- Ordinary Toggle Button (restrained elevated graphite when checked) -->
+  <!-- Borderless Pill Toggle Button -->
   <Style Selector="ToggleButton.tool-btn">
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="Foreground" Value="{StaticResource StudioTextSecondaryBrush}" />
-    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="BorderThickness" Value="0" />
     <Setter Property="BorderBrush" Value="Transparent" />
-    <Setter Property="CornerRadius" Value="3" />
+    <Setter Property="CornerRadius" Value="999" />
     <Setter Property="Width" Value="28" />
     <Setter Property="Height" Value="26" />
     <Setter Property="Padding" Value="0" />
@@ -211,108 +263,108 @@
     <Setter Property="Cursor" Value="Hand" />
   </Style>
   <Style Selector="ToggleButton.tool-btn:pointerover /template/ ContentPresenter">
-    <Setter Property="Background" Value="{StaticResource StudioBgControlHoverBrush}" />
-    <Setter Property="Foreground" Value="{StaticResource StudioTextPrimaryBrush}" />
+    <Setter Property="Background" Value="{StaticResource LiquidGlassHoverBrush}" />
+    <Setter Property="Foreground" Value="#FFFFFF" />
   </Style>
   <Style Selector="ToggleButton.tool-btn:checked /template/ ContentPresenter">
-    <Setter Property="Background" Value="{StaticResource StudioToggleCheckedBgBrush}" />
-    <Setter Property="BorderBrush" Value="{StaticResource StudioToggleCheckedBorderBrush}" />
-    <Setter Property="Foreground" Value="{StaticResource StudioTextPrimaryBrush}" />
+    <Setter Property="Background" Value="{StaticResource StudioAccentSoftBrush}" />
+    <Setter Property="Foreground" Value="#FFFFFF" />
   </Style>
   <Style Selector="ToggleButton.tool-btn:checked:pointerover /template/ ContentPresenter">
-    <Setter Property="Background" Value="#3B414B" />
-    <Setter Property="BorderBrush" Value="#5B6370" />
+    <Setter Property="Background" Value="#380A84FF" />
     <Setter Property="Foreground" Value="#FFFFFF" />
   </Style>
 
-  <!-- Primary Editing Tool Toggle (uses restrained accent blue ONLY for active editing tools) -->
+  <!-- Primary Canvas Tool Toggle (Neon Blue Active Pill inside Floating Liquid Glass Bar) -->
   <Style Selector="ToggleButton.active-tool-btn">
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="Foreground" Value="{StaticResource StudioTextSecondaryBrush}" />
-    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="BorderThickness" Value="0" />
     <Setter Property="BorderBrush" Value="Transparent" />
-    <Setter Property="CornerRadius" Value="4" />
-    <Setter Property="Width" Value="28" />
-    <Setter Property="Height" Value="26" />
+    <Setter Property="CornerRadius" Value="999" />
+    <Setter Property="Width" Value="32" />
+    <Setter Property="Height" Value="28" />
     <Setter Property="Padding" Value="0" />
     <Setter Property="HorizontalContentAlignment" Value="Center" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
     <Setter Property="Cursor" Value="Hand" />
   </Style>
   <Style Selector="ToggleButton.active-tool-btn:pointerover /template/ ContentPresenter">
-    <Setter Property="Background" Value="{StaticResource StudioBgControlHoverBrush}" />
-    <Setter Property="Foreground" Value="{StaticResource StudioTextPrimaryBrush}" />
+    <Setter Property="Background" Value="{StaticResource LiquidGlassHoverBrush}" />
+    <Setter Property="Foreground" Value="#FFFFFF" />
   </Style>
   <Style Selector="ToggleButton.active-tool-btn:checked /template/ ContentPresenter">
-    <Setter Property="Background" Value="{StaticResource StudioAccentSoftBrush}" />
-    <Setter Property="BorderBrush" Value="{StaticResource StudioAccentBorderBrush}" />
-    <Setter Property="Foreground" Value="{StaticResource StudioTextPrimaryBrush}" />
+    <Setter Property="Background" Value="{StaticResource StudioAccentBrush}" />
+    <Setter Property="Foreground" Value="#FFFFFF" />
   </Style>
 
-  <!-- Compact Inputs -->
+  <!-- Sleek Dark Glass Inputs -->
   <Style Selector="TextBox.studio-input">
-    <Setter Property="Background" Value="{StaticResource StudioBgInputBrush}" />
+    <Setter Property="Background" Value="#0A0A0E" />
     <Setter Property="Foreground" Value="{StaticResource StudioTextPrimaryBrush}" />
-    <Setter Property="BorderBrush" Value="{StaticResource StudioBorderBrush}" />
+    <Setter Property="BorderBrush" Value="#1AFFFFFF" />
     <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="CornerRadius" Value="3" />
-    <Setter Property="Padding" Value="7,3" />
-    <Setter Property="MinHeight" Value="24" />
+    <Setter Property="CornerRadius" Value="9" />
+    <Setter Property="Padding" Value="9,4" />
+    <Setter Property="MinHeight" Value="26" />
     <Setter Property="FontSize" Value="11.5" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
     <Setter Property="SelectionBrush" Value="{StaticResource StudioAccentSoftBrush}" />
   </Style>
   <Style Selector="TextBox.studio-input:focus /template/ Border#PART_BorderElement">
-    <Setter Property="BorderBrush" Value="{StaticResource StudioBorderFocusBrush}" />
+    <Setter Property="BorderBrush" Value="{StaticResource StudioAccentBrush}" />
     <Setter Property="BorderThickness" Value="1" />
   </Style>
 
   <Style Selector="NumericUpDown.studio-num">
-    <Setter Property="Background" Value="{StaticResource StudioBgInputBrush}" />
+    <Setter Property="Background" Value="#0A0A0E" />
     <Setter Property="Foreground" Value="{StaticResource StudioTextPrimaryBrush}" />
-    <Setter Property="BorderBrush" Value="{StaticResource StudioBorderBrush}" />
+    <Setter Property="BorderBrush" Value="#1AFFFFFF" />
     <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="CornerRadius" Value="3" />
-    <Setter Property="MinHeight" Value="24" />
-    <Setter Property="Height" Value="24" />
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="MinHeight" Value="25" />
+    <Setter Property="Height" Value="25" />
     <Setter Property="FontSize" Value="11" />
     <Setter Property="FontFamily" Value="Cascadia Mono, Consolas, monospace" />
     <Setter Property="ShowButtonSpinner" Value="False" />
-    <Setter Property="Padding" Value="6,1" />
+    <Setter Property="Padding" Value="7,1" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
   </Style>
 
   <Style Selector="ComboBox.studio-combo">
-    <Setter Property="Background" Value="{StaticResource StudioBgControlBrush}" />
+    <Setter Property="Background" Value="#14FFFFFF" />
     <Setter Property="Foreground" Value="{StaticResource StudioTextPrimaryBrush}" />
-    <Setter Property="BorderBrush" Value="{StaticResource StudioBorderBrush}" />
-    <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="CornerRadius" Value="3" />
-    <Setter Property="MinHeight" Value="24" />
-    <Setter Property="Height" Value="24" />
-    <Setter Property="Padding" Value="8,1" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="CornerRadius" Value="999" />
+    <Setter Property="MinHeight" Value="25" />
+    <Setter Property="Height" Value="25" />
+    <Setter Property="Padding" Value="10,1" />
     <Setter Property="FontSize" Value="11" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
   </Style>
+  <Style Selector="ComboBox.studio-combo:pointerover /template/ Border#Background">
+    <Setter Property="Background" Value="#20FFFFFF" />
+  </Style>
 
-  <!-- Restrained Neutral Sliders -->
+  <!-- Clean Neon-Accent Sliders -->
   <Style Selector="Slider.studio-slider">
     <Setter Property="MinHeight" Value="20" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector="Slider.studio-slider /template/ Thumb">
-    <Setter Property="Width" Value="11" />
-    <Setter Property="Height" Value="11" />
+    <Setter Property="Width" Value="12" />
+    <Setter Property="Height" Value="12" />
     <Setter Property="CornerRadius" Value="6" />
-    <Setter Property="Background" Value="#C6CCD4" />
-    <Setter Property="BorderBrush" Value="{StaticResource StudioBgDeepBrush}" />
-    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="Background" Value="#FFFFFF" />
+    <Setter Property="BorderBrush" Value="{StaticResource StudioAccentBrush}" />
+    <Setter Property="BorderThickness" Value="1.5" />
   </Style>
   <Style Selector="Slider.studio-slider /template/ Thumb:pointerover">
-    <Setter Property="Background" Value="#EAECEF" />
+    <Setter Property="Background" Value="#FFFFFF" />
   </Style>
 
-  <!-- Restrained Neutral Graphite ListBox & TreeView Selections -->
+  <!-- Subtle Translucent ListBox & TreeView Selections -->
   <Style Selector="ListBox.studio-list > ListBoxItem">
     <Setter Property="Padding" Value="0" />
     <Setter Property="Background" Value="Transparent" />
@@ -332,14 +384,14 @@
 
   <Style Selector="TreeView.studio-tree TreeViewItem:selected /template/ Border#PART_LayoutRoot">
     <Setter Property="Background" Value="{StaticResource StudioBgSelectedBrush}" />
-    <Setter Property="CornerRadius" Value="3" />
+    <Setter Property="CornerRadius" Value="8" />
   </Style>
   <Style Selector="TreeView.studio-tree TreeViewItem:pointerover /template/ Border#PART_LayoutRoot">
     <Setter Property="Background" Value="{StaticResource StudioBgHoverBrush}" />
-    <Setter Property="CornerRadius" Value="3" />
+    <Setter Property="CornerRadius" Value="8" />
   </Style>
 
-  <!-- Borderless Studio Expander -->
+  <!-- Borderless Rounded Studio Expander -->
   <Style Selector="Expander.studio-expander">
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="BorderThickness" Value="0" />
@@ -347,45 +399,76 @@
     <Setter Property="HorizontalAlignment" Value="Stretch" />
   </Style>
   <Style Selector="Expander.studio-expander /template/ ToggleButton#ExpanderHeader">
-    <Setter Property="Background" Value="{StaticResource StudioBgHeaderBrush}" />
-    <Setter Property="BorderBrush" Value="{StaticResource StudioBorderSubtleBrush}" />
-    <Setter Property="BorderThickness" Value="0,0,0,1" />
-    <Setter Property="Padding" Value="8,5" />
-    <Setter Property="MinHeight" Value="26" />
-    <Setter Property="CornerRadius" Value="3" />
+    <Setter Property="Background" Value="#0AFFFFFF" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Padding" Value="10,6" />
+    <Setter Property="MinHeight" Value="28" />
+    <Setter Property="CornerRadius" Value="9" />
   </Style>
   <Style Selector="Expander.studio-expander /template/ Border#ExpanderContent">
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="BorderThickness" Value="0" />
-    <Setter Property="Padding" Value="2,4,2,6" />
+    <Setter Property="Padding" Value="2,5,2,6" />
   </Style>
 
-  <!-- Tooltips -->
+  <!-- Liquid Glass Tooltips -->
   <Style Selector="ToolTip">
-    <Setter Property="Background" Value="#2B2F35" />
+    <Setter Property="Background" Value="{StaticResource LiquidGlassFlyoutBgBrush}" />
     <Setter Property="Foreground" Value="{StaticResource StudioTextPrimaryBrush}" />
-    <Setter Property="BorderBrush" Value="#3F454E" />
+    <Setter Property="BorderBrush" Value="{StaticResource LiquidGlassBorderBrush}" />
     <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="CornerRadius" Value="4" />
-    <Setter Property="Padding" Value="8,4" />
+    <Setter Property="CornerRadius" Value="9" />
+    <Setter Property="Padding" Value="10,5" />
     <Setter Property="FontSize" Value="11" />
   </Style>
 
-  <!-- Subtle Neutral GridSplitters -->
+  <!-- Thin Unobtrusive 8px Island Gap GridSplitters (invisible at rest, soft glass pill on hover) -->
   <Style Selector="GridSplitter.studio-splitter-v">
-    <Setter Property="Width" Value="4" />
-    <Setter Property="Background" Value="{StaticResource StudioSplitterBrush}" />
+    <Setter Property="Width" Value="8" />
+    <Setter Property="Background" Value="Transparent" />
     <Setter Property="ResizeDirection" Value="Columns" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Grid Background="Transparent">
+          <Border x:Name="GripPill"
+                  Width="2.5"
+                  Height="36"
+                  CornerRadius="2"
+                  Background="#14FFFFFF"
+                  HorizontalAlignment="Center"
+                  VerticalAlignment="Center" />
+        </Grid>
+      </ControlTemplate>
+    </Setter>
   </Style>
-  <Style Selector="GridSplitter.studio-splitter-v:pointerover">
-    <Setter Property="Background" Value="#454C56" />
+  <Style Selector="GridSplitter.studio-splitter-v:pointerover /template/ Border#GripPill">
+    <Setter Property="Background" Value="{StaticResource StudioAccentBrush}" />
+    <Setter Property="Width" Value="3" />
+    <Setter Property="Height" Value="52" />
   </Style>
+
   <Style Selector="GridSplitter.studio-splitter-h">
-    <Setter Property="Height" Value="4" />
-    <Setter Property="Background" Value="{StaticResource StudioSplitterBrush}" />
+    <Setter Property="Height" Value="8" />
+    <Setter Property="Background" Value="Transparent" />
     <Setter Property="ResizeDirection" Value="Rows" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Grid Background="Transparent">
+          <Border x:Name="GripPill"
+                  Height="2.5"
+                  Width="44"
+                  CornerRadius="2"
+                  Background="#14FFFFFF"
+                  HorizontalAlignment="Center"
+                  VerticalAlignment="Center" />
+        </Grid>
+      </ControlTemplate>
+    </Setter>
   </Style>
-  <Style Selector="GridSplitter.studio-splitter-h:pointerover">
-    <Setter Property="Background" Value="#454C56" />
+  <Style Selector="GridSplitter.studio-splitter-h:pointerover /template/ Border#GripPill">
+    <Setter Property="Background" Value="{StaticResource StudioAccentBrush}" />
+    <Setter Property="Height" Value="3" />
+    <Setter Property="Width" Value="64" />
   </Style>
 </Styles>

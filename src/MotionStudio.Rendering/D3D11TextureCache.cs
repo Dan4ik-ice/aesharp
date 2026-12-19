@@ -1,4 +1,5 @@
 using MotionStudio.Core;
+using MotionStudio.Domain;
 using Vortice.Direct3D11;
 using Vortice.DXGI;
 
@@ -11,7 +12,9 @@ namespace MotionStudio.Rendering;
 /// </summary>
 internal sealed unsafe class D3D11TextureCache : IDisposable
 {
-    private const int MaxCachedTextures = 64;
+    private const int MaxCachedTextures = 256;
+
+    private readonly record struct TextSignature(int Width, int Height, string Text, RenderColorRgba Color, TextStyle Style);
 
     private sealed class CachedTextureEntry : IDisposable
     {
@@ -21,7 +24,7 @@ internal sealed unsafe class D3D11TextureCache : IDisposable
         public int Width { get; }
         public int Height { get; }
         public DecodedFrameData? LastUploadedFrame { get; set; }
-        public string? LastTextSignature { get; set; }
+        public TextSignature? LastTextSignature { get; set; }
 
         public CachedTextureEntry(Guid keyId, ID3D11Texture2D texture, ID3D11ShaderResourceView srv, int width, int height)
         {
@@ -105,22 +108,24 @@ internal sealed unsafe class D3D11TextureCache : IDisposable
         string text,
         int width,
         int height,
-        RenderColorRgba accentColor)
+        RenderColorRgba accentColor,
+        TextStyle? textStyle = null)
     {
-        var texW = Math.Clamp(width, 64, 2048);
-        var texH = Math.Clamp(height, 32, 1024);
-        var signature = $"{texW}x{texH}:{text}";
+        var texW = Math.Clamp(width, 64, D3D11TextRasterizer.MaxTextureWidth);
+        var texH = Math.Clamp(height, 32, D3D11TextRasterizer.MaxTextureHeight);
+        var effectiveStyle = textStyle ?? TextStyle.Default;
+        var signature = new TextSignature(texW, texH, text, accentColor, effectiveStyle);
 
         if (_map.TryGetValue(layerId, out var node))
         {
             Touch(node);
-            if (string.Equals(node.Value.LastTextSignature, signature, StringComparison.Ordinal))
+            if (node.Value.LastTextSignature == signature)
             {
                 return node.Value.ShaderResourceView;
             }
         }
 
-        var rasterized = D3D11TextRasterizer.Rasterize(text, texW, texH, accentColor);
+        var rasterized = D3D11TextRasterizer.Rasterize(text, texW, texH, accentColor, effectiveStyle);
         if (rasterized is null)
         {
             return null;

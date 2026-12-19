@@ -6,7 +6,14 @@ public enum KeyframeInterpolation
     EaseIn,
     EaseOut,
     EaseInOut,
-    Bezier
+    Bezier,
+    Hold
+}
+
+public enum TangentMode
+{
+    Unified = 0,
+    Broken = 1
 }
 
 public enum AnimatedPropertyType

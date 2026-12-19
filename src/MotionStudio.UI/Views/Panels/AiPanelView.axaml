@@ -1,0 +1,116 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="MotionStudio.UI.Views.Panels.AiPanelView">
+  <Border Classes="studio-panel">
+    <Grid RowDefinitions="Auto,*,Auto">
+      <!-- Header -->
+      <Border Grid.Row="0" Classes="studio-panel-header">
+        <Grid ColumnDefinitions="Auto,*,Auto">
+          <Border Classes="panel-tab-active">
+            <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
+              <Path Data="{StaticResource IconAiSparkle}" Width="13" Height="13" Stretch="Uniform"
+                    Stroke="{StaticResource StudioAccentBrush}" StrokeThickness="1.35" StrokeJoin="Round" />
+              <TextBlock Text="MotCut AI" Classes="panel-title" />
+            </StackPanel>
+          </Border>
+          <Border Grid.Column="2"
+                  Background="{StaticResource StudioAccentSoftBrush}"
+                  CornerRadius="999"
+                  Padding="8,2"
+                  VerticalAlignment="Center">
+            <TextBlock Text="Preview"
+                       FontSize="10"
+                       FontWeight="SemiBold"
+                       Foreground="{StaticResource StudioAccentHoverBrush}" />
+          </Border>
+        </Grid>
+      </Border>
+
+      <!-- Liquid Glass AI Roadmap Cards -->
+      <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="12" Spacing="10">
+          <Border Classes="liquid-glass" CornerRadius="16" Padding="14,14">
+            <StackPanel Spacing="6">
+              <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <Border Width="30" Height="30" CornerRadius="10" Background="{StaticResource StudioAccentSoftBrush}">
+                  <Path Data="{StaticResource IconAiSparkle}" Width="15" Height="15" Stretch="Uniform"
+                        Stroke="{StaticResource StudioAccentHoverBrush}" StrokeThickness="1.4" StrokeJoin="Round" />
+                </Border>
+                <StackPanel VerticalAlignment="Center" Spacing="1">
+                  <TextBlock Text="AI Creative Suite"
+                             FontSize="13"
+                             FontWeight="SemiBold"
+                             Foreground="{StaticResource StudioTextPrimaryBrush}" />
+                  <TextBlock Text="Next-generation GPU-accelerated workflows"
+                             FontSize="10.5"
+                             Foreground="{StaticResource StudioTextSecondaryBrush}" />
+                </StackPanel>
+              </StackPanel>
+            </StackPanel>
+          </Border>
+
+          <!-- Planned AI Tool Modules -->
+          <Border Background="#0BFFFFFF" BorderBrush="#14FFFFFF" BorderThickness="1" CornerRadius="12" Padding="12,10">
+            <Grid ColumnDefinitions="*,Auto">
+              <StackPanel Spacing="2">
+                <TextBlock Text="Auto Captions" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource StudioTextPrimaryBrush}" />
+                <TextBlock Text="Speech-to-text subtitles synced to your timeline tracks." FontSize="10.5" Foreground="{StaticResource StudioTextSecondaryBrush}" TextWrapping="Wrap" />
+              </StackPanel>
+              <Border Grid.Column="1" Background="#14FFFFFF" CornerRadius="999" Padding="8,2" VerticalAlignment="Center" Margin="8,0,0,0">
+                <TextBlock Text="Soon" FontSize="9.5" Foreground="{StaticResource StudioTextSecondaryBrush}" />
+              </Border>
+            </Grid>
+          </Border>
+
+          <Border Background="#0BFFFFFF" BorderBrush="#14FFFFFF" BorderThickness="1" CornerRadius="12" Padding="12,10">
+            <Grid ColumnDefinitions="*,Auto">
+              <StackPanel Spacing="2">
+                <TextBlock Text="Smart Cutout &amp; Rotoscope" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource StudioTextPrimaryBrush}" />
+                <TextBlock Text="One-click subject isolation and background removal." FontSize="10.5" Foreground="{StaticResource StudioTextSecondaryBrush}" TextWrapping="Wrap" />
+              </StackPanel>
+              <Border Grid.Column="1" Background="#14FFFFFF" CornerRadius="999" Padding="8,2" VerticalAlignment="Center" Margin="8,0,0,0">
+                <TextBlock Text="Soon" FontSize="9.5" Foreground="{StaticResource StudioTextSecondaryBrush}" />
+              </Border>
+            </Grid>
+          </Border>
+
+          <Border Background="#0BFFFFFF" BorderBrush="#14FFFFFF" BorderThickness="1" CornerRadius="12" Padding="12,10">
+            <Grid ColumnDefinitions="*,Auto">
+              <StackPanel Spacing="2">
+                <TextBlock Text="AI Voice &amp; Audio Enhance" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource StudioTextPrimaryBrush}" />
+                <TextBlock Text="Studio vocal cleanup, noise reduction, and voiceover." FontSize="10.5" Foreground="{StaticResource StudioTextSecondaryBrush}" TextWrapping="Wrap" />
+              </StackPanel>
+              <Border Grid.Column="1" Background="#14FFFFFF" CornerRadius="999" Padding="8,2" VerticalAlignment="Center" Margin="8,0,0,0">
+                <TextBlock Text="Soon" FontSize="9.5" Foreground="{StaticResource StudioTextSecondaryBrush}" />
+              </Border>
+            </Grid>
+          </Border>
+
+          <Border Background="#0BFFFFFF" BorderBrush="#14FFFFFF" BorderThickness="1" CornerRadius="12" Padding="12,10">
+            <Grid ColumnDefinitions="*,Auto">
+              <StackPanel Spacing="2">
+                <TextBlock Text="Generative B-Roll &amp; Styles" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource StudioTextPrimaryBrush}" />
+                <TextBlock Text="Generate textures, motion backdrops, and look LUTs." FontSize="10.5" Foreground="{StaticResource StudioTextSecondaryBrush}" TextWrapping="Wrap" />
+              </StackPanel>
+              <Border Grid.Column="1" Background="#14FFFFFF" CornerRadius="999" Padding="8,2" VerticalAlignment="Center" Margin="8,0,0,0">
+                <TextBlock Text="Soon" FontSize="9.5" Foreground="{StaticResource StudioTextSecondaryBrush}" />
+              </Border>
+            </Grid>
+          </Border>
+        </StackPanel>
+      </ScrollViewer>
+
+      <!-- Footer -->
+      <Border Grid.Row="2"
+              Background="#06FFFFFF"
+              BorderBrush="{StaticResource StudioBorderSubtleBrush}"
+              BorderThickness="0,1,0,0"
+              Padding="12,7">
+        <TextBlock Text="MotCut AI workspace · Future local &amp; cloud models"
+                   FontSize="10"
+                   Foreground="{StaticResource StudioTextMutedBrush}"
+                   TextTrimming="CharacterEllipsis" />
+      </Border>
+    </Grid>
+  </Border>
+</UserControl>

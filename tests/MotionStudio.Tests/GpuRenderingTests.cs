@@ -479,6 +479,55 @@ public sealed class GpuRenderingTests : IDisposable
         return count;
     }
 
+    [Fact]
+    public async Task Phase85_GpuTextureCacheEvictsDeletedMediaLayerAssets_AndFaultyEffectsFallbackCleanly()
+    {
+        var locator = new FFmpegLocator();
+        var probe = new MediaProbeService(locator);
+        var store = new SqliteMediaMetadataStore(Path.Combine(_tempDir, "gpu_evict.db"));
+        var thumbs = new ThumbnailAndWaveformGenerator(locator, Path.Combine(_tempDir, "gpu_evict_thumbs"));
+        var importer = new MediaImportService(probe, store, thumbs);
+        using var decoder = new MediaFrameDecoder(locator);
+        var session = new ProjectSessionService(new UndoRedoService(), new JsonProjectSerializer(), importer, decoder);
+        using var playback = new PlaybackService();
+        var status = new StudioStatusService();
+        using var gpuEngine = new D3D11RenderEngine();
+        using var viewer = new CompositionViewerViewModel(session, playback, status, decoder, gpuEngine);
+
+        // 1. Import an image, add layer, decode & render -> 1 texture cached under MediaAsset.AssetId
+        var imgPath = TestMediaGenerator.CreatePng(_tempDir, "evict_test.png", 320, 180, SkiaSharp.SKColors.Crimson);
+        await session.ImportMediaAsync([imgPath]);
+        var asset = session.CurrentProject.FindMediaAssetByPath(imgPath)!;
+        var layer = session.AddMediaLayer(asset.AssetId, 960, 540)!;
+        await decoder.DecodeFrameAsync(asset, 0, 30.0);
+
+        var rendered = viewer.RenderGpuFrameNow();
+        Assert.NotNull(rendered);
+        Assert.Equal(1, gpuEngine.GetDiagnostics().CachedTextureCount);
+
+        // Delete the media layer -> GPU texture keyed by asset.AssetId MUST be evicted (0 leaked textures!)
+        Assert.True(session.RemoveLayer(layer.LayerId));
+        Assert.Equal(0, gpuEngine.GetDiagnostics().CachedTextureCount);
+
+        // 2. Fault-tolerant effect chain: NaN parameters & unknown effect ID fall back cleanly without failing the render
+        var badAndGoodEffects = new List<RenderEffectCommand>
+        {
+            new("unknown_broken_shader_id", new Dictionary<string, double> { ["radius"] = double.NaN }, new Dictionary<string, RenderColorRgba>()),
+            new(MotionStudio.Domain.Effects.BuiltInEffectTypes.Invert, new Dictionary<string, double> { ["amount"] = 100.0, ["bad"] = double.PositiveInfinity }, new Dictionary<string, RenderColorRgba>())
+        };
+        var redSolid = new RenderLayerCommand(
+            Guid.NewGuid(), LayerType.Solid,
+            960, 540, 100, 100, 0, 0, 0, 1.0, 600, 400,
+            new RenderColorRgba(1f, 0f, 0f, 1f),
+            Effects: badAndGoodEffects);
+
+        var fallbackFrame = gpuEngine.RenderFrame(new RenderSceneSnapshot(1920, 1080, 480, 270, false, RenderColorChannel.Rgb, [redSolid]));
+        Assert.NotNull(fallbackFrame);
+        var center = SamplePixel(fallbackFrame!, 240, 135);
+        // Invert still ran cleanly after unknown effect was bypassed (pure Red -> Cyan)
+        Assert.True(center.R < 20 && center.G > 235 && center.B > 235);
+    }
+
     [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern nint CreateWindowExW(
         uint dwExStyle,
